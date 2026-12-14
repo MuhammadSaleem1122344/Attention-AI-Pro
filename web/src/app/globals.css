@@ -1,0 +1,86 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  color-scheme: dark;
+}
+
+body {
+  background: #040712;
+  color: #f1f5f9;
+  min-height: 100vh;
+  overflow-x: hidden;
+}
+
+@keyframes auroraDriftA {
+  0%, 100% {
+    transform: translate3d(0px, 0px, 0px) scale(1);
+  }
+  50% {
+    transform: translate3d(48px, -34px, 0px) scale(1.12);
+  }
+}
+
+@keyframes auroraDriftB {
+  0%, 100% {
+    transform: translate3d(0px, 0px, 0px) scale(1);
+  }
+  50% {
+    transform: translate3d(-44px, 38px, 0px) scale(1.08);
+  }
+}
+
+@keyframes floatSlow {
+  0%, 100% {
+    transform: translateY(0px);
+  }
+  50% {
+    transform: translateY(-6px);
+  }
+}
+
+.aurora-orb-a {
+  animation: auroraDriftA 14s ease-in-out infinite;
+}
+
+.aurora-orb-b {
+  animation: auroraDriftB 18s ease-in-out infinite;
+}
+
+.float-slow {
+  animation: floatSlow 5.5s ease-in-out infinite;
+}
+
+/* 3D Glassmorphic Perspective Card */
+.card-3d {
+  background: linear-gradient(145deg, rgba(15, 23, 42, 0.78), rgba(10, 16, 34, 0.86));
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  border: 1px solid rgba(148, 163, 184, 0.16);
+  box-shadow: 0 18px 40px -18px rgba(2, 6, 23, 0.85), inset 0 1px 0 rgba(255, 255, 255, 0.05);
+  transform-style: preserve-3d;
+  transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1), border-color 0.25s ease, box-shadow 0.28s ease;
+}
+
+.card-3d:hover {
+  transform: perspective(1100px) rotateX(1.2deg) rotateY(-1.2deg) translateY(-3px);
+  border-color: rgba(56, 189, 248, 0.38);
+  box-shadow: 0 24px 48px -18px rgba(14, 165, 233, 0.25), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+}
+
+/* Custom thin dark scrollbar */
+::-webkit-scrollbar {
+  width: 7px;
+  height: 7px;
+}
+::-webkit-scrollbar-track {
+  background: #040712;
+}
+::-webkit-scrollbar-thumb {
+  background: rgba(148, 163, 184, 0.25);
+  border-radius: 999px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(56, 189, 248, 0.45);
+}
