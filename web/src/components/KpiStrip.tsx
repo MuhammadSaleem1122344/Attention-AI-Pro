@@ -1,15 +1,8 @@
 "use client";
 
 import React from "react";
+import { scoreTextClass } from "@/lib/score";
 import type { AttentionTelemetry } from "@/types/attention";
-
-function getScoreColorClass(score: number, detected: boolean): string {
-  if (!detected) return "text-slate-400";
-  if (score >= 75) return "text-emerald-400";
-  if (score >= 50) return "text-yellow-400";
-  if (score >= 30) return "text-orange-400";
-  return "text-rose-400";
-}
 
 export function KpiStrip({ data }: { data: AttentionTelemetry | null }) {
   const score = data?.attention_score ?? 0;
@@ -17,64 +10,72 @@ export function KpiStrip({ data }: { data: AttentionTelemetry | null }) {
 
   const cards = [
     {
-      label: "Attention Score",
-      value: data ? (detected ? `${score.toFixed(1)}%` : "No Face") : "—",
-      valueClass: data ? getScoreColorClass(score, detected) : "text-slate-300",
-      sub: data?.state_label ?? "Waiting for user input",
+      label: "Attention",
+      value: data ? (detected ? `${score.toFixed(1)}%` : "No face") : "—",
+      valueClass: data && detected ? scoreTextClass(score) : "text-ink-300",
+      sub: data?.state_label ?? "Waiting for input",
     },
     {
-      label: "Focus Persona",
+      label: "Focus persona",
       value: data?.focus_persona ?? "—",
-      valueClass: "text-sky-300",
-      sub: data ? `Stability: ${data.stability_score.toFixed(0)}%` : "Stability: —",
+      valueClass: "text-ink-100",
+      sub: data ? `Stability ${data.stability_score.toFixed(0)}%` : "Stability —",
     },
     {
-      label: "Fatigue Index",
+      label: "Fatigue",
       value: data ? `${data.fatigue_index.toFixed(1)}%` : "—",
       valueClass:
         data && data.fatigue_index >= 65
           ? "text-rose-400"
           : data && data.fatigue_index >= 40
           ? "text-amber-300"
-          : "text-slate-100",
-      sub: `Blinks: ${data?.blink_count ?? 0}`,
+          : "text-ink-100",
+      sub: `${data?.blink_count ?? 0} blinks`,
     },
     {
-      label: "Posture & Quality",
+      label: "Posture & image",
       value: data?.posture_distance ?? "—",
-      valueClass: "text-slate-100",
+      valueClass: "text-ink-100",
       sub: data?.quality
-        ? `${data.quality.quality_label} · Sharpness ${data.quality.sharpness_score}%`
-        : "Clarity / Light: —",
+        ? `${data.quality.quality_label} · sharpness ${data.quality.sharpness_score}%`
+        : "Image quality —",
     },
     {
-      label: "TF Deep & YOLO",
+      label: "Deep engagement",
       value: data?.tf_attention
         ? `${data.tf_attention.deep_engagement_score.toFixed(1)}%`
         : data
-        ? "TF Off"
+        ? "Off"
         : "—",
-      valueClass: "text-indigo-300",
+      valueClass: "text-ink-100",
       sub: data?.yolo_scene
         ? data.yolo_scene.phone_detected
-          ? "⚠️ Phone Detected"
-          : `${data.yolo_scene.people_count} person(s) · Clean`
-        : "Workspace: —",
+          ? "Phone detected"
+          : `${data.yolo_scene.people_count} person(s), no distractions`
+        : "Workspace —",
+      subClass: data?.yolo_scene?.phone_detected ? "text-rose-300" : undefined,
     },
   ];
 
   return (
-    <section className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-5">
+    <section
+      aria-label="Latest reading"
+      className="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-5"
+    >
       {cards.map((card) => (
         <div
           key={card.label}
-          className="rounded-xl border border-slate-800/90 bg-slate-900/75 p-3.5 shadow-sm transition hover:border-slate-700"
+          className="panel min-w-0 px-4 py-3.5 last:col-span-2 sm:last:col-span-1"
         >
-          <div className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">
-            {card.label}
+          <div className="truncate text-xs text-ink-400">{card.label}</div>
+          <div
+            className={`mt-1 truncate text-lg font-semibold tabular-nums sm:text-xl ${card.valueClass}`}
+          >
+            {card.value}
           </div>
-          <div className={`mt-1 truncate text-xl font-bold ${card.valueClass}`}>{card.value}</div>
-          <div className="mt-0.5 truncate text-xs text-slate-400">{card.sub}</div>
+          <div className={`mt-0.5 truncate text-xs ${card.subClass ?? "text-ink-500"}`}>
+            {card.sub}
+          </div>
         </div>
       ))}
     </section>

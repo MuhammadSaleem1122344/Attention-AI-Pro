@@ -8,6 +8,13 @@ import cv2
 import numpy as np
 from PIL import Image, ImageOps
 
+try:  # iPhone photos are HEIC; teach Pillow to open them when the plugin is installed.
+    from pillow_heif import register_heif_opener
+
+    register_heif_opener()
+except ImportError:  # pragma: no cover - optional dependency
+    pass
+
 
 def validate_frame(frame: Optional[np.ndarray]) -> np.ndarray:
     """Validate that a frame is a non-empty 3-channel uint8 BGR numpy array."""

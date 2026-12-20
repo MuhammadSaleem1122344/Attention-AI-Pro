@@ -25,7 +25,7 @@ export default function OverviewPage() {
       href: "/photo",
       title: "User Photo Session",
       desc: "Upload your portrait photo (or browser snapshot) for full single-page MediaPipe, YOLOv8, TensorFlow Grad-CAM, 3D pose & coaching analysis.",
-      badge: "Strict User-Face Guard",
+      badge: "Any photo · AI coaching",
       icon: ImageIcon,
       accent: "from-sky-500/20 to-cyan-500/10 border-sky-400/30",
     },
@@ -52,7 +52,7 @@ export default function OverviewPage() {
     { name: "YOLOv8 Object Guard", detail: "Cell phone & multi-person workspace distraction", icon: Cpu },
     { name: "TensorFlow Grad-CAM", detail: "MobileNetV2 neural clarity & saliency map", icon: Flame },
     { name: "FastAPI WebSocket", detail: "Full-duplex real-time telemetry streaming", icon: Wifi },
-    { name: "User-Only Guard", detail: "Blocks non-user images from session & logs", icon: ShieldCheck },
+    { name: "Face Quality Check", detail: "Flags unclear faces and still analyzes every photo", icon: ShieldCheck },
   ];
 
   return (
@@ -68,7 +68,7 @@ export default function OverviewPage() {
                 : "Connecting to FastAPI Backend..."}
             </div>
             <h1 className="bg-gradient-to-r from-white via-sky-100 to-indigo-300 bg-clip-text text-3xl font-extrabold tracking-tight text-transparent sm:text-4xl">
-              AttentionAI Pro — 3D Computer Vision Studio
+              AttentionAI Pro — Focus Intelligence Studio
             </h1>
             <p className="mt-3 max-w-2xl text-sm leading-relaxed text-slate-300">
               Analyze user attention, eye gaze, 3D head pose, visual fatigue, facial expressions,
@@ -115,11 +115,11 @@ export default function OverviewPage() {
             <Link
               key={card.href}
               href={card.href}
-              className={`card-3d group flex flex-col justify-between rounded-2xl bg-gradient-to-br p-5 ${card.accent}`}
+              className={`card-3d group flex flex-col justify-between rounded-2xl bg-gradient-to-br p-5 hover:-translate-y-1 hover:shadow-glow ${card.accent}`}
             >
               <div>
                 <div className="mb-3 flex items-center justify-between">
-                  <div className="flex h-10 w-10 items-center justify-center rounded-xl border border-white/10 bg-slate-950/70 text-sky-300">
+                  <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-gradient-to-br from-[#7c5cff] to-[#22d3ee] text-white shadow-glow transition-transform duration-300 group-hover:scale-110 group-hover:rotate-3">
                     <Icon className="h-5 w-5" />
                   </div>
                   <span className="rounded-full border border-white/10 bg-slate-950/60 px-2.5 py-0.5 text-[10px] font-semibold text-slate-300">
@@ -152,7 +152,7 @@ export default function OverviewPage() {
             return (
               <div
                 key={eng.name}
-                className="rounded-xl border border-slate-800/90 bg-slate-950/65 p-3"
+                className="rounded-xl border border-white/[0.06] bg-ink-950/50 p-3 transition-all duration-300 hover:-translate-y-0.5 hover:border-accent/40"
               >
                 <div className="flex items-center gap-2 text-xs font-bold text-sky-300">
                   <Icon className="h-3.5 w-3.5" />

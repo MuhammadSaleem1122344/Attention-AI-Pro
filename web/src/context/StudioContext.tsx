@@ -66,15 +66,19 @@ export function StudioProvider({ children }: { children: React.ReactNode }) {
   const [history, setHistory] = useState<HistoryRow[]>([]);
 
   const lastBeepRef = useRef<number>(0);
+  // Monotonic row id: history is capped at 40 rows, so its length can't be used as a key.
+  const historyCounterRef = useRef<number>(0);
 
   useEffect(() => {
     setBackendUrl(getDefaultBackendUrl());
   }, []);
 
   const refreshHealth = useCallback(async () => {
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 4000);
     try {
       const clean = backendUrl.replace(/\/+$/, "");
-      const res = await fetch(`${clean}/api/health`);
+      const res = await fetch(`${clean}/api/health`, { signal: controller.signal });
       if (res.ok) {
         const json = await res.json();
         setBackendConnected(true);
@@ -84,11 +88,19 @@ export function StudioProvider({ children }: { children: React.ReactNode }) {
       }
     } catch {
       setBackendConnected(false);
+    } finally {
+      clearTimeout(timeout);
     }
   }, [backendUrl]);
 
+  // Wait until the URL stops changing before checking, then keep the status current.
   useEffect(() => {
-    refreshHealth();
+    const first = setTimeout(refreshHealth, 400);
+    const poll = setInterval(refreshHealth, 15000);
+    return () => {
+      clearTimeout(first);
+      clearInterval(poll);
+    };
   }, [refreshHealth]);
 
   const updateConfig = useCallback((patch: Partial<StudioConfig>) => {
@@ -112,6 +124,10 @@ export function StudioProvider({ children }: { children: React.ReactNode }) {
       gain.gain.value = 0.08;
       osc.connect(gain);
       gain.connect(ctx.destination);
+      // Browsers cap the number of open AudioContexts, so release each one.
+      osc.onended = () => {
+        ctx.close().catch(() => undefined);
+      };
       osc.start();
       osc.stop(ctx.currentTime + 0.16);
     } catch {
@@ -138,9 +154,11 @@ export function StudioProvider({ children }: { children: React.ReactNode }) {
           ...prev.slice(-149),
           { attention: data.attention_score, fatigue: data.fatigue_index },
         ]);
+        historyCounterRef.current += 1;
+        const idx = historyCounterRef.current;
         setHistory((prev) => [
           {
-            idx: prev.length + 1,
+            idx,
             mode: data.mode,
             source: data.source,
             score: data.attention_score,
@@ -168,6 +186,7 @@ export function StudioProvider({ children }: { children: React.ReactNode }) {
     setLiveTelemetry(null);
     setTimeline([]);
     setHistory([]);
+    historyCounterRef.current = 0;
     setSummary(null);
   }, [backendUrl]);
 

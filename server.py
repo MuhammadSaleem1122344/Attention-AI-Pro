@@ -1,6 +1,7 @@
 """FastAPI REST + WebSocket backend for AttentionAI Pro."""
 
 import base64
+import json
 from dataclasses import asdict
 import os
 from pathlib import Path
@@ -13,7 +14,7 @@ import anyio
 import cv2
 from fastapi import FastAPI, File, Form, HTTPException, Request, UploadFile, WebSocket, WebSocketDisconnect
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import FileResponse, JSONResponse, Response
+from fastapi.responses import FileResponse, JSONResponse, RedirectResponse, Response
 from fastapi.staticfiles import StaticFiles
 import numpy as np
 
@@ -23,6 +24,7 @@ from modules.expression_saliency import analyze_expression_and_saliency
 from modules.face_analyzer import FaceAnalyzer
 from modules.gaze_pose_estimator import estimate_gaze_and_pose
 from modules.input_handler import load_image_from_bytes
+from modules.insights import build_improvement_plan
 from modules.preprocessor import preprocess_frame
 from modules.reporter import SessionReporter
 from modules.tf_attention_net import TFAttentionAnalyzer, TFAttentionResult
@@ -124,6 +126,14 @@ class PipelineManager:
             primary_face = faces[0] if faces else None
             validation: UserPhotoValidation = validate_user_photo(pre.rgb, faces)
 
+            # Photos are always analyzed; a failed face check becomes a note, not a rejection.
+            guard_note = None
+            if not validation.allowed:
+                guard_note = (
+                    "No clear face was found in this picture."
+                    if validation.face_count == 0
+                    else "The face in this picture is small or unclear."
+                )
             if strict_user_guard and not validation.allowed:
                 return {
                     "allowed": False,
@@ -220,6 +230,7 @@ class PipelineManager:
 
         payload: Dict[str, Any] = {
             "allowed": True,
+            "guard_note": guard_note,
             "mode": mode,
             "source": source_name,
             "face_detected": result.face_detected,
@@ -315,6 +326,29 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
+# Set at startup when the HTTPS listener is running (see __main__).
+HTTPS_REDIRECT_PORT: Optional[int] = None
+_LOCAL_HOSTS = {"localhost", "127.0.0.1", "[::1]"}
+
+
+@app.middleware("http")
+async def redirect_browser_pages_to_https(request: Request, call_next):
+    """Browsers only allow the camera on https:// or localhost. When a page is opened as
+    http://<LAN-IP>:8000 (phone or another PC), send the browser to the HTTPS port instead.
+    API and WebSocket calls (used by the mobile app) are never redirected."""
+    if (
+        HTTPS_REDIRECT_PORT
+        and request.method == "GET"
+        and request.url.scheme == "http"
+        and not request.url.path.startswith(("/api", "/ws", "/_next", "/static"))
+        and "text/html" in request.headers.get("accept", "")
+    ):
+        host = (request.url.hostname or "").lower()
+        if host and host not in _LOCAL_HOSTS:
+            target = request.url.replace(scheme="https", port=HTTPS_REDIRECT_PORT)
+            return RedirectResponse(str(target), status_code=307)
+    return await call_next(request)
+
 if (NEXT_EXPORT_DIR / "_next").exists():
     app.mount("/_next", StaticFiles(directory=str(NEXT_EXPORT_DIR / "_next")), name="next_assets")
 if FRONTEND_DIR.exists():
@@ -398,8 +432,10 @@ async def analyze_photo(
     show_yolo_boxes: bool = Form(True),
     show_hud: bool = Form(True),
     heatmap_alpha: float = Form(0.45),
+    strict_user_guard: bool = Form(False),
 ):
-    """Analyze an uploaded user face photo; strictly rejects non-user/non-face photos."""
+    """Analyze any uploaded photo. Pictures without a clear face are still analyzed and carry a
+    `guard_note`; send strict_user_guard=true to reject them with 422 instead."""
     raw_bytes = await file.read()
     if not raw_bytes:
         raise HTTPException(status_code=400, detail="Uploaded image file is empty.")
@@ -433,7 +469,7 @@ async def analyze_photo(
             source_name=file.filename or "user_photo.jpg",
             opts=opts,
             run_heavy=True,
-            strict_user_guard=True,
+            strict_user_guard=strict_user_guard,
         )
     )
     result_dict.pop("_raw_yolo", None)
@@ -461,11 +497,25 @@ async def reset_session():
     return {"status": "cleared", "summary": pipeline.reporter.get_summary()}
 
 
+@app.get("/api/report/insights")
+async def report_insights():
+    """AI improvement plan: grade, strengths, prioritized recommendations and next goals."""
+    records = pipeline.reporter.records
+    return build_improvement_plan(records, pipeline.reporter.get_summary())
+
+
 @app.get("/api/report/json")
 async def download_json_report():
-    """Download complete session report as JSON."""
+    """Download complete session report as JSON, including the AI improvement plan."""
+    records = pipeline.reporter.records
+    summary = pipeline.reporter.get_summary()
+    payload = {
+        "summary": summary,
+        "ai_improvement_plan": build_improvement_plan(records, summary),
+        "records": records,
+    }
     return Response(
-        content=pipeline.reporter.to_json_bytes(),
+        content=json.dumps(payload, indent=2, default=str).encode("utf-8"),
         media_type="application/json",
         headers={"Content-Disposition": 'attachment; filename="attention_report.json"'},
     )
@@ -576,19 +626,156 @@ def find_available_port(host: str = "127.0.0.1", preferred_port: int = 8000, max
     """Return preferred_port if free, otherwise the next available TCP port."""
     for port in range(preferred_port, preferred_port + max_tries):
         with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as sock:
-            sock.settimeout(0.3)
-            if sock.connect_ex((host, port)) != 0:
+            try:
+                sock.bind((host, port))
                 return port
+            except OSError:
+                continue
     return preferred_port
 
 
+def clean_host(raw: str) -> str:
+    """Accept sloppy HOST values such as 'http://192.168.1.5:8000/' and keep only the IP.
+    Falls back to 0.0.0.0 (all network interfaces) when the address is not on this computer."""
+    host = raw.strip().replace("http://", "").replace("https://", "").split("/")[0]
+    if host.count(":") == 1:  # drop an accidental ':port'
+        host = host.split(":")[0]
+    if not host:
+        return "0.0.0.0"
+    if host in ("0.0.0.0", "localhost", "127.0.0.1"):
+        return host
+    try:
+        with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as sock:
+            sock.bind((host, 0))  # fails if this IP does not belong to this computer
+        return host
+    except OSError:
+        print(f"[WARN] HOST={raw!r} is not an address of this computer. Using 0.0.0.0 instead.")
+        return "0.0.0.0"
+
+
+def lan_addresses() -> list:
+    """IPv4 addresses a phone on the same Wi-Fi can use to reach this computer."""
+    addrs = set()
+    try:
+        with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as s:
+            s.connect(("8.8.8.8", 80))  # no packet is sent; just picks the outgoing interface
+            addrs.add(s.getsockname()[0])
+    except OSError:
+        pass
+    try:
+        for info in socket.getaddrinfo(socket.gethostname(), None, socket.AF_INET):
+            addrs.add(info[4][0])
+    except OSError:
+        pass
+    return sorted(a for a in addrs if not a.startswith("127."))
+
+
+CERT_DIR: Path = BASE_DIR / "certs"
+
+
+def ensure_self_signed_cert(ips: list) -> Optional[tuple]:
+    """Create (once) a self-signed certificate for this computer's LAN IPs.
+    Browsers only allow camera access on https:// (or localhost), so phones and other
+    computers opening the web app need HTTPS. Returns (certfile, keyfile) or None."""
+    cert_file, key_file = CERT_DIR / "cert.pem", CERT_DIR / "key.pem"
+    ips_file = CERT_DIR / "ips.txt"
+    wanted = ",".join(sorted(set(ips)))
+    if cert_file.exists() and key_file.exists() and ips_file.exists() and ips_file.read_text() == wanted:
+        return str(cert_file), str(key_file)
+    try:
+        import datetime
+        import ipaddress
+
+        from cryptography import x509
+        from cryptography.hazmat.primitives import hashes, serialization
+        from cryptography.hazmat.primitives.asymmetric import rsa
+        from cryptography.x509.oid import NameOID
+    except ImportError:
+        print("[WARN] HTTPS disabled: run  .venv\\Scripts\\python.exe -m pip install cryptography")
+        return None
+
+    key = rsa.generate_private_key(public_exponent=65537, key_size=2048)
+    name = x509.Name([x509.NameAttribute(NameOID.COMMON_NAME, "AttentionAI Pro (local)")])
+    san = [x509.DNSName("localhost")] + [x509.IPAddress(ipaddress.ip_address(ip)) for ip in set(ips)]
+    now = datetime.datetime.now(datetime.timezone.utc)
+    cert = (
+        x509.CertificateBuilder()
+        .subject_name(name)
+        .issuer_name(name)
+        .public_key(key.public_key())
+        .serial_number(x509.random_serial_number())
+        .not_valid_before(now - datetime.timedelta(days=1))
+        .not_valid_after(now + datetime.timedelta(days=825))
+        .add_extension(x509.SubjectAlternativeName(san), critical=False)
+        .sign(key, hashes.SHA256())
+    )
+    CERT_DIR.mkdir(exist_ok=True)
+    key_file.write_bytes(
+        key.private_bytes(
+            serialization.Encoding.PEM,
+            serialization.PrivateFormat.TraditionalOpenSSL,
+            serialization.NoEncryption(),
+        )
+    )
+    cert_file.write_bytes(cert.public_bytes(serialization.Encoding.PEM))
+    ips_file.write_text(wanted)
+    return str(cert_file), str(key_file)
+
+
 if __name__ == "__main__":
+    import asyncio
+
     import uvicorn
 
-    host = os.environ.get("HOST", "127.0.0.1")
+    # Default to all interfaces so phones on the same Wi-Fi can connect.
+    host = clean_host(os.environ.get("HOST", "0.0.0.0"))
     req_port = int(os.environ.get("PORT", "8000"))
     chosen_port = find_available_port(host, req_port)
     if chosen_port != req_port:
         print(f"[INFO] Port {req_port} is already in use. Binding to free port {chosen_port} instead.")
-    print(f"[INFO] Starting AttentionAI Pro Backend at http://{host}:{chosen_port}")
-    uvicorn.run("server:app", host=host, port=chosen_port, reload=False)
+
+    local_only = host in ("127.0.0.1", "localhost")
+    ips = [] if local_only else (lan_addresses() if host == "0.0.0.0" else [host])
+
+    servers = [uvicorn.Server(uvicorn.Config(app, host=host, port=chosen_port, reload=False))]
+
+    https_port = None
+    if os.environ.get("HTTPS", "1") != "0" and not local_only:
+        certs = ensure_self_signed_cert(ips)
+        if certs:
+            https_port = find_available_port(host, int(os.environ.get("HTTPS_PORT", "8443")))
+            servers.append(
+                uvicorn.Server(
+                    uvicorn.Config(
+                        app,
+                        host=host,
+                        port=https_port,
+                        ssl_certfile=certs[0],
+                        ssl_keyfile=certs[1],
+                        reload=False,
+                        log_level="warning",
+                    )
+                )
+            )
+
+    # Browser pages opened over http://<LAN-IP> are redirected to HTTPS so the camera works.
+    HTTPS_REDIRECT_PORT = https_port
+
+    print("")
+    print("=" * 66)
+    print(f"  AttentionAI Pro backend   http://{'127.0.0.1' if host == '0.0.0.0' else host}:{chosen_port}  (this computer)")
+    if local_only:
+        print("  [WARN] Bound to localhost only: phones cannot connect. Use HOST=0.0.0.0.")
+    for ip in ips:
+        print(f"  Mobile app address  ->    http://{ip}:{chosen_port}")
+        if https_port:
+            print(f"  Web app + camera    ->    https://{ip}:{https_port}")
+    if https_port:
+        print("  (On the first visit the browser warns about the certificate:")
+        print("   tap Advanced -> Proceed. It is this computer's own certificate.)")
+    print("=" * 66, flush=True)
+
+    async def _serve_all():
+        await asyncio.gather(*(s.serve() for s in servers))
+
+    asyncio.run(_serve_all())

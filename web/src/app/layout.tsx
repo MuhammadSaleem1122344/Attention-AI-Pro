@@ -1,13 +1,33 @@
-import type { Metadata } from "next";
-import { AnimatedBackdrop } from "@/components/AnimatedBackdrop";
+import type { Metadata, Viewport } from "next";
+import { IBM_Plex_Mono, IBM_Plex_Sans } from "next/font/google";
 import { StudioShell } from "@/components/StudioShell";
 import { StudioProvider } from "@/context/StudioContext";
 import "./globals.css";
 
+const sans = IBM_Plex_Sans({
+  subsets: ["latin"],
+  weight: ["400", "500", "600", "700"],
+  variable: "--font-sans",
+  display: "swap",
+});
+
+const mono = IBM_Plex_Mono({
+  subsets: ["latin"],
+  weight: ["400", "500"],
+  variable: "--font-mono",
+  display: "swap",
+});
+
 export const metadata: Metadata = {
-  title: "AttentionAI Pro — 3D Multimodal Computer Vision Studio",
+  title: "AttentionAI Pro",
   description:
-    "Multi-page Next.js + React Computer Vision Studio powered by MediaPipe, YOLOv8, TensorFlow Grad-CAM, and FastAPI WebSockets.",
+    "Attention, gaze, head pose and fatigue analysis from a photo or live camera, using MediaPipe, YOLOv8 and TensorFlow Grad-CAM.",
+};
+
+export const viewport: Viewport = {
+  width: "device-width",
+  initialScale: 1,
+  themeColor: "#070a22",
 };
 
 export default function RootLayout({
@@ -16,9 +36,8 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="en" className="dark">
-      <body className="antialiased selection:bg-sky-500/30 selection:text-sky-100">
-        <AnimatedBackdrop />
+    <html lang="en" className={`${sans.variable} ${mono.variable}`}>
+      <body>
         <StudioProvider>
           <StudioShell>{children}</StudioShell>
         </StudioProvider>

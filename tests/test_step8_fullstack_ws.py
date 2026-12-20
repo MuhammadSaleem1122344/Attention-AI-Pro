@@ -11,6 +11,7 @@ from modules.attention_engine import AttentionEngine
 from modules.expression_saliency import analyze_expression_and_saliency
 from modules.gaze_pose_estimator import estimate_gaze_and_pose
 from modules.user_guard import compute_face_quality, generate_coaching_tips, validate_user_photo
+import server
 from server import app, find_available_port, pipeline
 from tests.test_step4_signals import _make_synthetic_face
 
@@ -54,10 +55,10 @@ def test_fastapi_serves_frontend_and_health():
         assert "AttentionAI Pro" in resp.text
         assert "/_next/" in resp.text
 
-    r_css = client.get("/static/styles.css")
-    r_js = client.get("/static/app.js")
-    assert r_css.status_code == 200
-    assert r_js.status_code == 200
+    # The legacy static frontend is optional; only check it when it is present.
+    if server.FRONTEND_DIR.exists():
+        assert client.get("/static/styles.css").status_code == 200
+        assert client.get("/static/app.js").status_code == 200
 
     r_health = client.get("/api/health")
     assert r_health.status_code == 200
@@ -69,14 +70,30 @@ def test_fastapi_serves_frontend_and_health():
     assert isinstance(free_port, int) and free_port >= 8000
 
 
-def test_photo_endpoint_strictly_rejects_non_user_photo():
+def test_photo_endpoint_analyzes_any_picture_by_default():
+    pipeline.reporter.clear()
+    client = TestClient(app)
+    resp = client.post(
+        "/api/analyze/photo",
+        files={"file": ("landscape.png", _encode_png_bytes(), "image/png")},
+        data={"use_yolo": "false", "use_tf": "false"},
+    )
+    assert resp.status_code == 200
+    payload = resp.json()
+    assert payload["allowed"] is True
+    assert payload["face_detected"] is False
+    assert payload["guard_note"] == "No clear face was found in this picture."
+    assert payload["annotated_image"].startswith("data:image/")
+
+
+def test_photo_endpoint_strict_mode_rejects_non_user_photo():
     pipeline.reporter.clear()
     client = TestClient(app)
     png_bytes = _encode_png_bytes()
     resp = client.post(
         "/api/analyze/photo",
         files={"file": ("landscape.png", png_bytes, "image/png")},
-        data={"use_yolo": "false", "use_tf": "false"},
+        data={"use_yolo": "false", "use_tf": "false", "strict_user_guard": "true"},
     )
     assert resp.status_code == 422
     payload = resp.json()

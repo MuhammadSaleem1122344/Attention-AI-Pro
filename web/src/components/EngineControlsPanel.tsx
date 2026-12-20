@@ -1,28 +1,15 @@
 "use client";
 
 import React from "react";
-import { Flame, Sliders, Volume2 } from "lucide-react";
+import { Panel, Switch } from "@/components/ui";
 import type { StudioConfig } from "@/types/attention";
 
-function ToggleChip({
-  label,
-  checked,
-  onChange,
-}: {
-  label: string;
-  checked: boolean;
-  onChange: (val: boolean) => void;
-}) {
+function Group({ legend, children }: { legend: string; children: React.ReactNode }) {
   return (
-    <label className="flex cursor-pointer items-center justify-between gap-2 rounded-lg border border-slate-800/80 bg-slate-950/60 px-2.5 py-1.5 text-xs text-slate-300 transition hover:border-slate-700 hover:text-white">
-      <span>{label}</span>
-      <input
-        type="checkbox"
-        checked={checked}
-        onChange={(e) => onChange(e.target.checked)}
-        className="h-3.5 w-3.5 cursor-pointer accent-sky-400"
-      />
-    </label>
+    <fieldset className="min-w-0">
+      <legend className="label mb-2">{legend}</legend>
+      {children}
+    </fieldset>
   );
 }
 
@@ -30,130 +17,142 @@ export function EngineControlsPanel({
   config,
   onChange,
   showInterval = false,
+  description,
 }: {
   config: StudioConfig;
   onChange: (patch: Partial<StudioConfig>) => void;
   showInterval?: boolean;
+  description?: string;
 }) {
   return (
-    <div className="card-3d rounded-2xl p-4">
-      <div className="mb-3 flex items-center justify-between">
-        <div className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-sky-400">
-          <Sliders className="h-3.5 w-3.5" />
-          CV Engine &amp; Overlay Controls
-        </div>
-        <label className="flex cursor-pointer items-center gap-1.5 text-xs text-amber-300">
-          <Volume2 className="h-3.5 w-3.5" />
-          Audio Alert
-          <input
-            type="checkbox"
+    <Panel title="Analysis settings" description={description}>
+      <form className="flex flex-col gap-5" onSubmit={(e) => e.preventDefault()}>
+        <Group legend="Engines">
+          <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
+            <Switch
+              label="YOLOv8 objects"
+              checked={config.use_yolo}
+              onChange={(v) => onChange({ use_yolo: v })}
+            />
+            <Switch
+              label="Grad-CAM"
+              checked={config.use_tf}
+              onChange={(v) => onChange({ use_tf: v })}
+            />
+            <Switch
+              label="CLAHE lighting"
+              checked={config.use_clahe}
+              onChange={(v) => onChange({ use_clahe: v })}
+            />
+          </div>
+        </Group>
+
+        <Group legend="Overlays on the image">
+          <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+            <Switch
+              label="Heatmap"
+              checked={config.show_heatmap}
+              onChange={(v) => onChange({ show_heatmap: v })}
+            />
+            <Switch
+              label="Object boxes"
+              checked={config.show_yolo_boxes}
+              onChange={(v) => onChange({ show_yolo_boxes: v })}
+            />
+            <Switch
+              label="Face landmarks & iris"
+              checked={config.show_landmarks}
+              onChange={(v) => onChange({ show_landmarks: v })}
+            />
+            <Switch
+              label="Gaze arrow"
+              checked={config.show_gaze}
+              onChange={(v) => onChange({ show_gaze: v })}
+            />
+            <Switch
+              label="Head pose axes"
+              checked={config.show_pose}
+              onChange={(v) => onChange({ show_pose: v })}
+            />
+            <Switch
+              label="Face box"
+              checked={config.show_bbox}
+              onChange={(v) => onChange({ show_bbox: v })}
+            />
+            <Switch
+              label="Score HUD"
+              checked={config.show_hud}
+              onChange={(v) => onChange({ show_hud: v })}
+            />
+          </div>
+        </Group>
+
+        <Group legend="Heatmap">
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+            <label className="flex flex-col gap-1.5">
+              <span className="text-sm text-ink-300">Source</span>
+              <select
+                value={config.heatmap_mode}
+                onChange={(e) =>
+                  onChange({ heatmap_mode: e.target.value as StudioConfig["heatmap_mode"] })
+                }
+                className="field"
+              >
+                <option value="hybrid">Hybrid (Grad-CAM + landmarks)</option>
+                <option value="gradcam">Grad-CAM only</option>
+                <option value="saliency">Landmark saliency only</option>
+              </select>
+            </label>
+
+            <label className="flex flex-col gap-1.5">
+              <span className="flex justify-between text-sm text-ink-300">
+                Opacity
+                <span className="tabular-nums text-ink-100">
+                  {Math.round(config.heatmap_alpha * 100)}%
+                </span>
+              </span>
+              <input
+                type="range"
+                min={0.15}
+                max={0.75}
+                step={0.05}
+                value={config.heatmap_alpha}
+                onChange={(e) => onChange({ heatmap_alpha: Number(e.target.value) })}
+                className="h-9 w-full"
+              />
+            </label>
+          </div>
+        </Group>
+
+        {showInterval && (
+          <Group legend="Stream">
+            <label className="flex flex-col gap-1.5">
+              <span className="flex justify-between gap-3 text-sm text-ink-300">
+                Run YOLO / Grad-CAM every
+                <span className="shrink-0 tabular-nums text-ink-100">
+                  {config.heavy_interval} {config.heavy_interval === 1 ? "frame" : "frames"}
+                </span>
+              </span>
+              <input
+                type="range"
+                min={1}
+                max={10}
+                value={config.heavy_interval}
+                onChange={(e) => onChange({ heavy_interval: Number(e.target.value) })}
+                className="h-9 w-full"
+              />
+            </label>
+          </Group>
+        )}
+
+        <Group legend="Alerts">
+          <Switch
+            label="Beep on phone or drowsiness"
             checked={config.audio_alert}
-            onChange={(e) => onChange({ audio_alert: e.target.checked })}
-            className="h-3.5 w-3.5 accent-amber-400"
+            onChange={(v) => onChange({ audio_alert: v })}
           />
-        </label>
-      </div>
-
-      <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
-        <ToggleChip
-          label="YOLOv8 Guard"
-          checked={config.use_yolo}
-          onChange={(v) => onChange({ use_yolo: v })}
-        />
-        <ToggleChip
-          label="TF Grad-CAM"
-          checked={config.use_tf}
-          onChange={(v) => onChange({ use_tf: v })}
-        />
-        <ToggleChip
-          label="CLAHE Fix"
-          checked={config.use_clahe}
-          onChange={(v) => onChange({ use_clahe: v })}
-        />
-        <ToggleChip
-          label="Heatmap"
-          checked={config.show_heatmap}
-          onChange={(v) => onChange({ show_heatmap: v })}
-        />
-        <ToggleChip
-          label="YOLO Boxes"
-          checked={config.show_yolo_boxes}
-          onChange={(v) => onChange({ show_yolo_boxes: v })}
-        />
-        <ToggleChip
-          label="Landmarks"
-          checked={config.show_landmarks}
-          onChange={(v) => onChange({ show_landmarks: v })}
-        />
-        <ToggleChip
-          label="Gaze Arrow"
-          checked={config.show_gaze}
-          onChange={(v) => onChange({ show_gaze: v })}
-        />
-        <ToggleChip
-          label="3D Pose Axes"
-          checked={config.show_pose}
-          onChange={(v) => onChange({ show_pose: v })}
-        />
-        <ToggleChip
-          label="Corner HUD"
-          checked={config.show_hud}
-          onChange={(v) => onChange({ show_hud: v })}
-        />
-      </div>
-
-      <div className="mt-3 grid grid-cols-1 gap-3 border-t border-slate-800/80 pt-3 sm:grid-cols-2">
-        <div className="flex flex-col gap-1">
-          <span className="flex items-center gap-1 text-[11px] text-slate-400">
-            <Flame className="h-3 w-3 text-sky-400" />
-            Heatmap Source
-          </span>
-          <select
-            value={config.heatmap_mode}
-            onChange={(e) =>
-              onChange({ heatmap_mode: e.target.value as StudioConfig["heatmap_mode"] })
-            }
-            className="rounded-lg border border-slate-700 bg-slate-950 px-2.5 py-1.5 text-xs text-slate-100 outline-none focus:border-sky-400"
-          >
-            <option value="hybrid">Hybrid (TF + Landmarks)</option>
-            <option value="gradcam">TensorFlow Grad-CAM</option>
-            <option value="saliency">Landmark Saliency</option>
-          </select>
-        </div>
-
-        <div>
-          <div className="mb-1 flex justify-between text-[11px] text-slate-400">
-            <span>Heatmap Opacity</span>
-            <strong className="text-slate-200">{config.heatmap_alpha.toFixed(2)}</strong>
-          </div>
-          <input
-            type="range"
-            min={0.15}
-            max={0.75}
-            step={0.05}
-            value={config.heatmap_alpha}
-            onChange={(e) => onChange({ heatmap_alpha: Number(e.target.value) })}
-            className="w-full accent-sky-400"
-          />
-        </div>
-      </div>
-
-      {showInterval && (
-        <div className="mt-2.5">
-          <div className="mb-1 flex justify-between text-[11px] text-slate-400">
-            <span>YOLO/TensorFlow Refresh Interval</span>
-            <strong className="text-slate-200">{config.heavy_interval} frames</strong>
-          </div>
-          <input
-            type="range"
-            min={1}
-            max={10}
-            value={config.heavy_interval}
-            onChange={(e) => onChange({ heavy_interval: Number(e.target.value) })}
-            className="w-full accent-sky-400"
-          />
-        </div>
-      )}
-    </div>
+        </Group>
+      </form>
+    </Panel>
   );
 }

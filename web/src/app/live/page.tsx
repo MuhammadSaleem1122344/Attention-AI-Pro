@@ -9,6 +9,7 @@ import { RadialGauge } from "@/components/RadialGauge";
 import { SignalBars } from "@/components/SignalBars";
 import { useStudio } from "@/context/StudioContext";
 import { toWebSocketUrl } from "@/lib/backend";
+import { canUseLiveCamera, describeCameraError, insecureCameraMessage, openCamera } from "@/lib/camera";
 import type { AttentionTelemetry, StudioConfig } from "@/types/attention";
 
 export default function LiveWebSocketPage() {
@@ -65,18 +66,19 @@ export default function LiveWebSocketPage() {
 
   const startStream = async () => {
     setErrorMsg(null);
+    if (!canUseLiveCamera()) {
+      setErrorMsg(insecureCameraMessage());
+      return;
+    }
     try {
-      const stream = await navigator.mediaDevices.getUserMedia({
-        video: { width: { ideal: 640 }, height: { ideal: 480 } },
-        audio: false,
-      });
+      const stream = await openCamera({ facingMode: "user", width: { ideal: 640 }, height: { ideal: 480 } });
       wsStreamRef.current = stream;
       if (wsVideoRef.current) {
         wsVideoRef.current.srcObject = stream;
         await wsVideoRef.current.play();
       }
     } catch (err) {
-      setErrorMsg(`Webcam access failed: ${(err as Error).message}`);
+      setErrorMsg(await describeCameraError(err));
       return;
     }
 
@@ -265,8 +267,8 @@ export default function LiveWebSocketPage() {
           </div>
 
           <div className="card-3d rounded-2xl p-4">
+            <h3 className="mb-3 text-sm font-bold text-slate-100">Live Signal Contributions</h3>
             <SignalBars
-              title="Live Signal Contributions"
               data={liveTelemetry?.component_scores}
             />
           </div>

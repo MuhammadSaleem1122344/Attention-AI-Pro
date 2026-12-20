@@ -6,81 +6,174 @@
   color-scheme: dark;
 }
 
-body {
-  background: #040712;
-  color: #f1f5f9;
-  min-height: 100vh;
-  overflow-x: hidden;
-}
+@layer base {
+  html {
+    -webkit-text-size-adjust: 100%;
+  }
 
-@keyframes auroraDriftA {
-  0%, 100% {
-    transform: translate3d(0px, 0px, 0px) scale(1);
+  body {
+    @apply min-h-screen overflow-x-hidden bg-ink-950 font-sans text-ink-100 antialiased;
   }
-  50% {
-    transform: translate3d(48px, -34px, 0px) scale(1.12);
-  }
-}
 
-@keyframes auroraDriftB {
-  0%, 100% {
-    transform: translate3d(0px, 0px, 0px) scale(1);
+  :focus-visible {
+    outline: 2px solid #8b7bff;
+    outline-offset: 2px;
   }
-  50% {
-    transform: translate3d(-44px, 38px, 0px) scale(1.08);
+
+  input[type="range"] {
+    accent-color: #8b7bff;
+  }
+
+  ::selection {
+    background: rgba(139, 123, 255, 0.35);
   }
 }
 
-@keyframes floatSlow {
-  0%, 100% {
-    transform: translateY(0px);
+@layer components {
+  /* Frosted-glass surface used by every card. */
+  .panel {
+    @apply relative rounded-2xl border border-white/[0.08] bg-ink-900/55 shadow-card backdrop-blur-xl transition-[border-color,transform,box-shadow] duration-300;
+    background-image: linear-gradient(180deg, rgba(255, 255, 255, 0.045), rgba(255, 255, 255, 0) 120px);
   }
-  50% {
-    transform: translateY(-6px);
+
+  .panel:hover {
+    @apply border-white/[0.14];
+  }
+
+  /* Older pages use this name; keep them on the same design. */
+  .card-3d {
+    @apply panel;
+  }
+
+  .label {
+    @apply text-xs font-medium text-ink-400;
+  }
+
+  .field {
+    @apply h-9 w-full rounded-lg border border-ink-700 bg-ink-950/70 px-2.5 text-sm text-ink-100 outline-none transition-colors focus:border-accent;
+  }
+
+  .btn {
+    @apply inline-flex h-9 items-center justify-center gap-2 whitespace-nowrap rounded-xl px-3.5 text-sm font-semibold transition-all duration-200 active:scale-[0.97] disabled:cursor-not-allowed disabled:opacity-40;
+  }
+
+  .btn-sm {
+    @apply h-8 px-3 text-xs;
+  }
+
+  .btn-primary {
+    @apply bg-gradient-to-r from-[#7c5cff] via-[#5b7cff] to-[#22d3ee] text-white shadow-glow hover:brightness-110 hover:-translate-y-px;
+  }
+
+  .btn-secondary {
+    @apply border border-white/10 bg-white/[0.04] text-ink-200 hover:border-accent/50 hover:bg-white/[0.08] hover:text-white;
+  }
+
+  .btn-danger {
+    @apply border border-rose-500/30 bg-rose-500/10 text-rose-200 hover:bg-rose-500/20;
+  }
+
+  .text-gradient {
+    @apply bg-gradient-to-r from-[#a78bfa] via-[#7da7ff] to-[#22d3ee] bg-clip-text text-transparent;
+  }
+
+  .data-table {
+    @apply w-full border-collapse text-left text-sm;
+  }
+
+  .data-table th {
+    @apply whitespace-nowrap border-b border-ink-700 px-3 py-2 text-xs font-medium text-ink-400 first:pl-0 last:pr-0;
+  }
+
+  .data-table td {
+    @apply whitespace-nowrap border-b border-ink-800 px-3 py-2.5 text-ink-200 first:pl-0 last:pr-0;
+  }
+
+  .data-table tbody tr {
+    @apply transition-colors hover:bg-white/[0.03];
+  }
+
+  .data-table tbody tr:last-child td {
+    @apply border-b-0;
+  }
+
+  /* Page enter: each direct child of a page fades up, one after another. */
+  .page-enter > * > * {
+    @apply animate-fade-up;
+  }
+  .page-enter > * > *:nth-child(1) { animation-delay: 0ms; }
+  .page-enter > * > *:nth-child(2) { animation-delay: 60ms; }
+  .page-enter > * > *:nth-child(3) { animation-delay: 120ms; }
+  .page-enter > * > *:nth-child(4) { animation-delay: 180ms; }
+  .page-enter > * > *:nth-child(5) { animation-delay: 240ms; }
+  .page-enter > * > *:nth-child(6) { animation-delay: 300ms; }
+  .page-enter > * > *:nth-child(n + 7) { animation-delay: 360ms; }
+}
+
+/* Animated aurora backdrop behind the whole app. */
+.aurora {
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  overflow: hidden;
+  pointer-events: none;
+  background: radial-gradient(1200px 700px at 10% -10%, #1b2160 0%, transparent 60%),
+    linear-gradient(160deg, #10164a 0%, #0a0e30 45%, #070a22 100%);
+}
+.aurora-blob {
+  position: absolute;
+  border-radius: 9999px;
+  filter: blur(90px);
+  opacity: 0.45;
+  will-change: transform;
+}
+.aurora-grid {
+  position: absolute;
+  inset: 0;
+  background-image: linear-gradient(rgba(255, 255, 255, 0.025) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(255, 255, 255, 0.025) 1px, transparent 1px);
+  background-size: 48px 48px;
+  mask-image: radial-gradient(ellipse at 50% 0%, black 0%, transparent 70%);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
   }
 }
 
-.aurora-orb-a {
-  animation: auroraDriftA 14s ease-in-out infinite;
+/* Thin, quiet scrollbars */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: #3a4383 transparent;
 }
-
-.aurora-orb-b {
-  animation: auroraDriftB 18s ease-in-out infinite;
-}
-
-.float-slow {
-  animation: floatSlow 5.5s ease-in-out infinite;
-}
-
-/* 3D Glassmorphic Perspective Card */
-.card-3d {
-  background: linear-gradient(145deg, rgba(15, 23, 42, 0.78), rgba(10, 16, 34, 0.86));
-  backdrop-filter: blur(16px);
-  -webkit-backdrop-filter: blur(16px);
-  border: 1px solid rgba(148, 163, 184, 0.16);
-  box-shadow: 0 18px 40px -18px rgba(2, 6, 23, 0.85), inset 0 1px 0 rgba(255, 255, 255, 0.05);
-  transform-style: preserve-3d;
-  transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1), border-color 0.25s ease, box-shadow 0.28s ease;
-}
-
-.card-3d:hover {
-  transform: perspective(1100px) rotateX(1.2deg) rotateY(-1.2deg) translateY(-3px);
-  border-color: rgba(56, 189, 248, 0.38);
-  box-shadow: 0 24px 48px -18px rgba(14, 165, 233, 0.25), inset 0 1px 0 rgba(255, 255, 255, 0.08);
-}
-
-/* Custom thin dark scrollbar */
 ::-webkit-scrollbar {
-  width: 7px;
-  height: 7px;
+  width: 8px;
+  height: 8px;
 }
 ::-webkit-scrollbar-track {
-  background: #040712;
+  background: transparent;
 }
 ::-webkit-scrollbar-thumb {
-  background: rgba(148, 163, 184, 0.25);
+  background: #3a4383;
   border-radius: 999px;
 }
-::-webkit-scrollbar-thumb:hover {
-  background: rgba(56, 189, 248, 0.45);
+
+.no-scrollbar {
+  scrollbar-width: none;
+}
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
+@keyframes float-slow {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-10px); }
+}
+.float-slow {
+  animation: float-slow 6s ease-in-out infinite;
 }

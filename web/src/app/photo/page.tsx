@@ -19,6 +19,7 @@ import { SignalBars } from "@/components/SignalBars";
 import { SplitCompareSlider } from "@/components/SplitCompareSlider";
 import { YoloAuditPanel } from "@/components/YoloAuditPanel";
 import { useStudio } from "@/context/StudioContext";
+import { canUseLiveCamera, describeCameraError, insecureCameraMessage, openCamera } from "@/lib/camera";
 import type { AttentionTelemetry } from "@/types/attention";
 
 export default function PhotoSessionPage() {
@@ -33,14 +34,19 @@ export default function PhotoSessionPage() {
   } = useStudio();
 
   const [analyzing, setAnalyzing] = useState(false);
+  // Local preview of the picture being analyzed (shown with a scanning animation).
+  const [previewUrl, setPreviewUrl] = useState<string | null>(null);
   const [dragOver, setDragOver] = useState(false);
   const [alertBanner, setAlertBanner] = useState<{
     message: string;
     kind: "error" | "warn";
+    cameraFallback?: boolean;
   } | null>(null);
 
   const [snapOpen, setSnapOpen] = useState(false);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
+  // Opens the device's own camera app; works even on http:// pages where getUserMedia is blocked.
+  const captureInputRef = useRef<HTMLInputElement | null>(null);
   const snapVideoRef = useRef<HTMLVideoElement | null>(null);
   const snapStreamRef = useRef<MediaStream | null>(null);
 
@@ -59,6 +65,8 @@ export default function PhotoSessionPage() {
   const analyzeUserPhoto = async (file: File) => {
     setAlertBanner(null);
     setAnalyzing(true);
+    const localUrl = URL.createObjectURL(file);
+    setPreviewUrl(localUrl);
     try {
       const clean = backendUrl.replace(/\/+$/, "");
       const form = new FormData();
@@ -80,15 +88,20 @@ export default function PhotoSessionPage() {
         method: "POST",
         body: form,
       });
-      const data = await resp.json();
+      let data: (AttentionTelemetry & { detail?: string }) | null = null;
+      try {
+        data = await resp.json();
+      } catch {
+        data = null;
+      }
 
-      if (!resp.ok || data.allowed === false) {
+      if (!resp.ok || !data || data.allowed === false) {
         setAlertBanner({
           kind: "error",
           message:
-            data.error ||
-            data.detail ||
-            "Only user face pictures are allowed. Non-user images are strictly rejected.",
+            data?.error ||
+            (typeof data?.detail === "string" ? data.detail : "") ||
+            `The server could not analyze this picture (HTTP ${resp.status}).`,
         });
         return;
       }
@@ -96,7 +109,12 @@ export default function PhotoSessionPage() {
       const typed = data as AttentionTelemetry;
       recordTelemetry(typed);
 
-      if (typed.drowsy_alert || typed.yolo_scene?.phone_detected) {
+      if (typed.guard_note) {
+        setAlertBanner({
+          kind: "warn",
+          message: `Analyzed, but: ${typed.guard_note} Results may be less accurate.`,
+        });
+      } else if (typed.drowsy_alert || typed.yolo_scene?.phone_detected) {
         setAlertBanner({
           kind: "warn",
           message: typed.yolo_scene?.phone_detected
@@ -107,27 +125,32 @@ export default function PhotoSessionPage() {
     } catch (err) {
       setAlertBanner({
         kind: "error",
-        message: `Backend request failed (${backendUrl}): ${(err as Error).message}`,
+        message: `Could not reach the backend at ${backendUrl}. Make sure server.py is running. (${(err as Error).message})`,
       });
     } finally {
       setAnalyzing(false);
+      setPreviewUrl(null);
+      URL.revokeObjectURL(localUrl);
     }
   };
 
   const openSnapshotCamera = async () => {
     setAlertBanner(null);
+    if (!canUseLiveCamera()) {
+      // No in-page camera on http:// — fall back to the device camera app.
+      setAlertBanner({ kind: "warn", message: insecureCameraMessage() });
+      captureInputRef.current?.click();
+      return;
+    }
     try {
-      const stream = await navigator.mediaDevices.getUserMedia({ video: true });
+      const stream = await openCamera({ facingMode: "user", width: { ideal: 1280 }, height: { ideal: 960 } });
       snapStreamRef.current = stream;
       setSnapOpen(true);
       setTimeout(() => {
         if (snapVideoRef.current) snapVideoRef.current.srcObject = stream;
       }, 40);
     } catch (err) {
-      setAlertBanner({
-        kind: "error",
-        message: `Camera permission error: ${(err as Error).message}`,
-      });
+      setAlertBanner({ kind: "error", message: await describeCameraError(err), cameraFallback: true });
     }
   };
 
@@ -170,7 +193,7 @@ export default function PhotoSessionPage() {
         <div className="flex flex-wrap items-center gap-2">
           <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-500/40 bg-emerald-500/10 px-3 py-1 text-xs font-semibold text-emerald-300">
             <ShieldCheck className="h-3.5 w-3.5" />
-            User-Face Only Guard Active
+            Face Check Active
           </span>
           <a
             href={`${cleanBase}/api/report/json`}
@@ -199,14 +222,32 @@ export default function PhotoSessionPage() {
       {/* Guard Rejection / Alert Banner */}
       {alertBanner && (
         <div
-          className={`flex items-center gap-2.5 rounded-xl border px-4 py-3 text-sm font-semibold ${
+          className={`flex flex-wrap items-center gap-2.5 rounded-xl border px-4 py-3 text-sm font-semibold ${
             alertBanner.kind === "warn"
               ? "border-amber-500/45 bg-amber-500/15 text-amber-200"
               : "border-rose-500/50 bg-rose-500/15 text-rose-200"
           }`}
         >
           <AlertTriangle className="h-4 w-4 shrink-0" />
-          <span>{alertBanner.message}</span>
+          <span className="flex-1">{alertBanner.message}</span>
+          {alertBanner.cameraFallback && (
+            <div className="flex shrink-0 flex-wrap gap-2">
+              <button
+                type="button"
+                onClick={() => captureInputRef.current?.click()}
+                className="rounded-lg bg-sky-500 px-3 py-1.5 text-xs font-semibold text-white hover:bg-sky-400"
+              >
+                Use device camera
+              </button>
+              <button
+                type="button"
+                onClick={() => window.location.reload()}
+                className="rounded-lg border border-slate-600 px-3 py-1.5 text-xs font-semibold text-slate-200 hover:border-sky-400"
+              >
+                Reload
+              </button>
+            </div>
+          )}
         </div>
       )}
 
@@ -238,7 +279,20 @@ export default function PhotoSessionPage() {
               <input
                 ref={fileInputRef}
                 type="file"
-                accept="image/jpeg,image/png,image/webp"
+                accept="image/*"
+                hidden
+                onChange={(e) => {
+                  if (e.target.files?.[0]) {
+                    analyzeUserPhoto(e.target.files[0]);
+                    e.target.value = "";
+                  }
+                }}
+              />
+              <input
+                ref={captureInputRef}
+                type="file"
+                accept="image/*"
+                capture="user"
                 hidden
                 onChange={(e) => {
                   if (e.target.files?.[0]) {
@@ -251,7 +305,7 @@ export default function PhotoSessionPage() {
                 Upload Your Face Picture (or Drag &amp; Drop)
               </div>
               <div className="text-xs text-slate-400">
-                Strictly User-Face Only (JPG, PNG, WEBP) — non-user pictures are blocked automatically
+                Any picture works (JPG, PNG, WEBP, HEIC) — a clear, front-facing face gives the best result
               </div>
               <div className="mt-1.5 flex flex-wrap justify-center gap-2.5">
                 <button
@@ -273,7 +327,7 @@ export default function PhotoSessionPage() {
                   className="inline-flex items-center gap-1.5 rounded-xl border border-slate-700 bg-slate-900 px-4 py-2 text-xs font-semibold text-slate-200 hover:border-sky-400/50"
                 >
                   <Camera className="h-3.5 w-3.5" />
-                  Capture Snapshot
+                  Take Photo
                 </button>
               </div>
             </div>
@@ -306,18 +360,29 @@ export default function PhotoSessionPage() {
               </div>
             )}
 
-            <div className="flex min-h-[340px] items-center justify-center overflow-hidden rounded-xl border border-slate-800 bg-slate-950/90 p-2">
-              {photoTelemetry?.annotated_image ? (
+            <div className="relative flex min-h-[340px] items-center justify-center overflow-hidden rounded-xl border border-white/[0.07] bg-ink-950/60 p-2">
+              {analyzing && previewUrl ? (
+                <div className="relative w-full animate-fade-in overflow-hidden rounded-lg">
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img src={previewUrl} alt="Photo being analyzed" className="mx-auto max-h-[460px] w-auto rounded-lg object-contain opacity-80" />
+                  <div className="absolute inset-0 bg-ink-950/30" />
+                  <div className="absolute inset-x-0 h-24 animate-scan bg-gradient-to-b from-transparent via-cyan-400/25 to-cyan-300/80 [box-shadow:0_2px_0_0_#22d3ee]" />
+                  <div className="absolute bottom-3 left-3 inline-flex items-center gap-2 rounded-full border border-white/10 bg-ink-950/80 px-3 py-1.5 text-xs font-semibold text-white backdrop-blur">
+                    <Loader2 className="h-3.5 w-3.5 animate-spin text-accent-cyan" /> Analyzing face, gaze &amp; posture…
+                  </div>
+                </div>
+              ) : photoTelemetry?.annotated_image ? (
                 <SplitCompareSlider
                   originalSrc={photoTelemetry.original_image}
                   annotatedSrc={photoTelemetry.annotated_image}
                 />
               ) : (
-                <div className="p-8 text-center text-slate-400">
-                  <div className="mb-2 text-3xl">👤</div>
-                  <p className="text-sm font-medium text-slate-300">
-                    Upload your face photo to start a complete Photo Session.
-                  </p>
+                <div className="flex flex-col items-center gap-3 p-8 text-center">
+                  <div className="relative grid h-16 w-16 place-items-center rounded-2xl bg-gradient-to-br from-[#7c5cff] to-[#22d3ee] text-white shadow-glow float-slow">
+                    <Camera className="h-7 w-7" />
+                  </div>
+                  <p className="text-sm font-semibold text-ink-100">Take or upload a photo to begin</p>
+                  <p className="max-w-xs text-xs text-ink-400">Any picture works. Good light and a straight-on face give the most accurate result.</p>
                 </div>
               )}
             </div>
@@ -341,19 +406,17 @@ export default function PhotoSessionPage() {
           </div>
 
           <div className="card-3d rounded-2xl p-4">
+            <h3 className="mb-3 text-sm font-bold text-slate-100">Multimodal Signal Contributions</h3>
             <SignalBars
-              title="Multimodal Signal Contributions"
               data={photoTelemetry?.component_scores}
             />
           </div>
 
           <div className="card-3d rounded-2xl p-4">
+            <h3 className="mb-3 text-sm font-bold text-slate-100">Expression Profile{photoTelemetry?.expression ? ` (${photoTelemetry.expression.dominant})` : ""}</h3>
             <SignalBars
-              title={`Expression Profile${
-                photoTelemetry?.expression ? ` (${photoTelemetry.expression.dominant})` : ""
-              }`}
               data={photoTelemetry?.expression?.scores}
-              gradientClass="from-teal-400 to-emerald-400"
+              barClass="bg-emerald-400"
             />
 
             <div className="mt-4 grid grid-cols-1 gap-3 border-t border-slate-800 pt-3.5 sm:grid-cols-2">

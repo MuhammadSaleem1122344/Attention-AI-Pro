@@ -68,6 +68,8 @@ export interface SessionSummary {
 export interface AttentionTelemetry {
   type?: string;
   allowed: boolean;
+  /** Set when the photo was analyzed although no clear face was found. */
+  guard_note?: string | null;
   error?: string;
   mode: "photo" | "video";
   source: string;

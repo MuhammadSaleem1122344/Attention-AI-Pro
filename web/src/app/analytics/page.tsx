@@ -2,6 +2,7 @@
 
 import React from "react";
 import { Download, RotateCcw } from "lucide-react";
+import { AiInsightsPanel } from "@/components/AiInsightsPanel";
 import { GradCamPanel } from "@/components/GradCamPanel";
 import { TimelineReportsPanel } from "@/components/TimelineReportsPanel";
 import { YoloAuditPanel } from "@/components/YoloAuditPanel";
@@ -25,10 +26,10 @@ export default function AnalyticsPage() {
       <div className="card-3d flex flex-wrap items-center justify-between gap-3 rounded-2xl px-5 py-4">
         <div>
           <h1 className="text-xl font-bold text-white sm:text-2xl">
-            Deep Analytics, Grad-CAM, YOLO Audit &amp; Reports
+            Reports &amp; <span className="text-gradient">AI Improvement Plan</span>
           </h1>
           <p className="mt-0.5 text-xs text-slate-300">
-            Inspect neural saliency maps, workspace distraction objects, live Attention vs. Fatigue trends, and download session reports.
+            Your focus grade, what to improve and how, attention vs. fatigue trends, Grad-CAM and YOLO audits. Downloads include the AI plan.
           </p>
         </div>
 
@@ -36,15 +37,15 @@ export default function AnalyticsPage() {
           <a
             href={`${cleanBase}/api/report/json`}
             download="attention_report.json"
-            className="inline-flex items-center gap-1.5 rounded-xl border border-slate-700 bg-slate-900 px-3.5 py-2 text-xs font-semibold text-slate-200 hover:border-sky-400"
+            className="btn btn-secondary btn-sm"
           >
             <Download className="h-3.5 w-3.5" />
-            Download JSON
+            Full report (JSON + AI plan)
           </a>
           <a
             href={`${cleanBase}/api/report/csv`}
             download="attention_report.csv"
-            className="inline-flex items-center gap-1.5 rounded-xl border border-slate-700 bg-slate-900 px-3.5 py-2 text-xs font-semibold text-slate-200 hover:border-sky-400"
+            className="btn btn-secondary btn-sm"
           >
             <Download className="h-3.5 w-3.5" />
             Download CSV
@@ -52,7 +53,7 @@ export default function AnalyticsPage() {
           <button
             type="button"
             onClick={resetSession}
-            className="inline-flex items-center gap-1.5 rounded-xl border border-rose-500/40 bg-rose-500/15 px-3.5 py-2 text-xs font-semibold text-rose-200 hover:bg-rose-500/25"
+            className="btn btn-danger btn-sm"
           >
             <RotateCcw className="h-3.5 w-3.5" />
             Reset Session
@@ -60,9 +61,10 @@ export default function AnalyticsPage() {
         </div>
       </div>
 
+      <AiInsightsPanel />
+      <TimelineReportsPanel timeline={timeline} summary={summary} history={history} />
       <GradCamPanel data={photoTelemetry || latestTelemetry} />
       <YoloAuditPanel data={latestTelemetry} />
-      <TimelineReportsPanel timeline={timeline} summary={summary} history={history} />
     </div>
   );
 }
