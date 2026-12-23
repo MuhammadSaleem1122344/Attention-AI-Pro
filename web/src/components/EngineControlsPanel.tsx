@@ -1,6 +1,7 @@
 "use client";
 
 import React from "react";
+import { SlidersHorizontal } from "lucide-react";
 import { Panel, Switch } from "@/components/ui";
 import type { StudioConfig } from "@/types/attention";
 
@@ -25,7 +26,7 @@ export function EngineControlsPanel({
   description?: string;
 }) {
   return (
-    <Panel title="Analysis settings" description={description}>
+    <Panel title="Analysis settings" description={description} icon={SlidersHorizontal} gradient="cyan">
       <form className="flex flex-col gap-5" onSubmit={(e) => e.preventDefault()}>
         <Group legend="Engines">
           <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">

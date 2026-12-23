@@ -9,26 +9,27 @@ const config: Config = {
   theme: {
     extend: {
       colors: {
-        // "Midnight aurora": deep indigo neutrals instead of flat black.
+        // Light "porcelain" theme. The scale is inverted (50 = darkest text, 950 = page)
+        // so every component keeps the same class names.
         ink: {
-          950: "#070a22",
-          900: "#0e1337",
-          850: "#131944",
-          800: "#1a2152",
-          700: "#283069",
-          600: "#3a4383",
-          500: "#6f76a6",
-          400: "#9ba1cc",
-          300: "#c4c8ea",
-          200: "#dfe2f7",
-          100: "#eef0ff",
-          50: "#f8f9ff",
+          950: "#f4f6fb",
+          900: "#ffffff",
+          850: "#f1f3f9",
+          800: "#e9ecf4",
+          700: "#dde1ec",
+          600: "#b6bdd0",
+          500: "#8a93aa",
+          400: "#5f6883",
+          300: "#465069",
+          200: "#30374f",
+          100: "#1e2440",
+          50: "#0f1430",
         },
         accent: {
-          DEFAULT: "#8b7bff",
-          soft: "rgba(139, 123, 255, 0.14)",
-          cyan: "#22d3ee",
-          pink: "#f472b6",
+          DEFAULT: "#5b4bf5",
+          soft: "rgba(91, 75, 245, 0.10)",
+          cyan: "#0e8fb5",
+          pink: "#db2777",
         },
       },
       fontFamily: {
@@ -36,8 +37,9 @@ const config: Config = {
         mono: ["var(--font-mono)", "ui-monospace", "SFMono-Regular", "monospace"],
       },
       boxShadow: {
-        glow: "0 10px 30px -10px rgba(124, 92, 255, 0.55)",
-        card: "0 1px 0 0 rgba(255,255,255,0.06) inset, 0 20px 40px -24px rgba(0,0,0,0.6)",
+        glow: "0 8px 20px -8px rgba(91, 75, 245, 0.45)",
+        card: "0 1px 2px rgba(16, 24, 64, 0.04), 0 4px 16px -6px rgba(16, 24, 64, 0.08)",
+        lift: "0 2px 4px rgba(16, 24, 64, 0.05), 0 18px 36px -14px rgba(16, 24, 64, 0.18)",
       },
       keyframes: {
         "fade-up": {

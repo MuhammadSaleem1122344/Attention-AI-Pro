@@ -1,84 +1,91 @@
 import { Platform } from "react-native";
 
 /**
- * "Midnight aurora" palette: a deep indigo base (not pure black) with violet and
- * cyan accents. Surfaces are translucent so the animated backdrop glows through.
+ * Light "porcelain" palette: soft off-white screens, solid white cards with gentle
+ * elevation, an indigo → sky brand gradient. No blur or glow anywhere, so it stays
+ * fast on every phone. Camera and photo areas use the dark `stage` colour.
  */
 export const colors = {
-  bg: "#0b1030",
-  bgDeep: "#070a22",
-  inset: "rgba(6, 9, 30, 0.55)",
-  surface: "rgba(255, 255, 255, 0.055)",
-  surfaceAlt: "rgba(255, 255, 255, 0.08)",
-  surfaceSolid: "#121842",
-  raised: "rgba(255, 255, 255, 0.10)",
-  border: "rgba(255, 255, 255, 0.09)",
-  borderStrong: "rgba(255, 255, 255, 0.18)",
-  text: "#f4f5ff",
-  textSecondary: "#c4c8ea",
-  textMuted: "#9ba1cc",
-  textFaint: "#6f76a6",
-  accent: "#8b7bff",
-  accent2: "#22d3ee",
-  accent3: "#f472b6",
-  accentSoft: "rgba(139, 123, 255, 0.18)",
-  good: "#34d399",
-  goodSoft: "rgba(52, 211, 153, 0.14)",
-  warn: "#fbbf24",
-  warnSoft: "rgba(251, 191, 36, 0.14)",
-  orange: "#fb923c",
-  bad: "#fb7185",
-  badSoft: "rgba(251, 113, 133, 0.14)",
-  violet: "#a78bfa",
+  bg: "#f4f6fb",
+  bgDeep: "#f1f4fa",
+  inset: "#f3f5fa",
+  surface: "#ffffff",
+  surfaceAlt: "#f6f7fb",
+  surfaceSolid: "#ffffff",
+  raised: "#eceff6",
+  border: "#e4e8f1",
+  borderStrong: "#d3d9e6",
+  text: "#121733",
+  textSecondary: "#3d4560",
+  textMuted: "#626b86",
+  textFaint: "#8f97ae",
+  accent: "#5b4bf5",
+  accent2: "#0ea5e9",
+  accent3: "#ec4899",
+  accentSoft: "rgba(91, 75, 245, 0.10)",
+  good: "#10b981",
+  goodSoft: "#e7f8f1",
+  warn: "#d97706",
+  warnSoft: "#fef5e4",
+  orange: "#f97316",
+  bad: "#e11d48",
+  badSoft: "#fdecef",
+  violet: "#7c3aed",
   white: "#ffffff",
+  /** Dark area behind camera previews and result images. */
+  stage: "#0b1028",
+  stageSoft: "rgba(11, 16, 40, 0.72)",
 };
 
-/** Gradients used by buttons, icons and the backdrop. */
+/** Gradients used by buttons, icon tiles and the home header. */
 export const gradients = {
-  primary: ["#7c5cff", "#5b7cff", "#22d3ee"] as const,
-  violet: ["#a78bfa", "#7c5cff"] as const,
-  cyan: ["#22d3ee", "#3b82f6"] as const,
-  pink: ["#f472b6", "#a855f7"] as const,
-  green: ["#34d399", "#06b6d4"] as const,
-  danger: ["#fb7185", "#e11d48"] as const,
-  backdrop: ["#141a4a", "#0d1236", "#080b26"] as const,
+  primary: ["#5b4bf5", "#4f6bff", "#0ea5e9"] as const,
+  violet: ["#7c3aed", "#5b4bf5"] as const,
+  cyan: ["#06b6d4", "#2563eb"] as const,
+  pink: ["#ec4899", "#8b5cf6"] as const,
+  green: ["#10b981", "#0891b2"] as const,
+  amber: ["#f59e0b", "#f97316"] as const,
+  danger: ["#f43f5e", "#e11d48"] as const,
+  header: ["#4338ca", "#5b4bf5", "#0ea5e9"] as const,
 };
 
 export const space = { xs: 4, sm: 8, md: 12, lg: 16, xl: 20, xxl: 28 };
 
-export const radius = { sm: 8, md: 12, lg: 20, xl: 28, pill: 999 };
+export const radius = { sm: 8, md: 12, lg: 18, xl: 26, pill: 999 };
 
 export const font = {
   mono: Platform.select({ ios: "Menlo", android: "monospace", default: "monospace" }),
 };
 
+/** Material-style card elevation (soft, no glow). */
 export const shadow = Platform.select({
   ios: {
-    shadowColor: "#000",
-    shadowOpacity: 0.35,
-    shadowRadius: 18,
-    shadowOffset: { width: 0, height: 10 },
+    shadowColor: "#1a2050",
+    shadowOpacity: 0.08,
+    shadowRadius: 14,
+    shadowOffset: { width: 0, height: 6 },
   },
-  android: { elevation: 0 },
-  default: {},
-});
+  android: { elevation: 2, shadowColor: "#1a2050" },
+  default: { boxShadow: "0 1px 2px rgba(16,24,64,0.05), 0 6px 18px -8px rgba(16,24,64,0.14)" },
+}) as object;
 
+/** Slightly stronger lift for primary buttons and floating elements. */
 export const glow = (color: string) =>
   Platform.select({
-    ios: { shadowColor: color, shadowOpacity: 0.55, shadowRadius: 16, shadowOffset: { width: 0, height: 6 } },
-    android: { elevation: 6, shadowColor: color },
-    default: {},
-  });
+    ios: { shadowColor: color, shadowOpacity: 0.28, shadowRadius: 10, shadowOffset: { width: 0, height: 6 } },
+    android: { elevation: 4, shadowColor: color },
+    default: { boxShadow: `0 8px 18px -8px ${color}99` },
+  }) as object;
 
 export const type = {
-  display: { fontSize: 28, fontWeight: "800" as const, color: colors.text, letterSpacing: -0.6 },
-  title: { fontSize: 21, fontWeight: "700" as const, color: colors.text, letterSpacing: -0.3 },
+  display: { fontSize: 26, fontWeight: "800" as const, color: colors.text, letterSpacing: -0.6 },
+  title: { fontSize: 20, fontWeight: "800" as const, color: colors.text, letterSpacing: -0.3 },
   heading: { fontSize: 15, fontWeight: "700" as const, color: colors.text, letterSpacing: -0.1 },
   body: { fontSize: 14, color: colors.textSecondary, lineHeight: 20 },
   small: { fontSize: 12, color: colors.textMuted },
   label: {
     fontSize: 11,
-    fontWeight: "700" as const,
+    fontWeight: "800" as const,
     color: colors.textMuted,
     letterSpacing: 1.1,
     textTransform: "uppercase" as const,
@@ -87,7 +94,7 @@ export const type = {
 
 export function scoreColor(score: number): string {
   if (score >= 75) return colors.good;
-  if (score >= 50) return colors.warn;
+  if (score >= 50) return "#e0a106";
   if (score >= 30) return colors.orange;
   return colors.bad;
 }

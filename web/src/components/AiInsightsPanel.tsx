@@ -11,6 +11,8 @@ import {
   Target,
 } from "lucide-react";
 import { useStudio } from "@/context/StudioContext";
+import { apiUrl } from "@/lib/backend";
+import { ShareWhatsApp, siteUrl } from "@/components/ShareWhatsApp";
 
 export interface Recommendation {
   area: string;
@@ -33,27 +35,27 @@ export interface ImprovementPlan {
 }
 
 const PRIORITY_STYLE: Record<Recommendation["priority"], string> = {
-  high: "border-rose-500/40 bg-rose-500/10 text-rose-200",
-  medium: "border-amber-500/40 bg-amber-500/10 text-amber-200",
-  low: "border-sky-500/40 bg-sky-500/10 text-sky-200",
+  high: "border-rose-500/40 bg-rose-500/10 text-rose-600",
+  medium: "border-amber-500/40 bg-amber-500/10 text-amber-600",
+  low: "border-sky-500/40 bg-sky-500/10 text-sky-600",
 };
 
 const GRADE_COLOR: Record<string, string> = {
-  A: "#34d399",
-  B: "#22d3ee",
-  C: "#fbbf24",
-  D: "#fb923c",
-  E: "#fb7185",
+  A: "#10b981",
+  B: "#0ea5e9",
+  C: "#f59e0b",
+  D: "#f97316",
+  E: "#f43f5e",
 };
 
 function GradeRing({ grade, score }: { grade: string; score: number }) {
   const r = 46;
   const c = 2 * Math.PI * r;
-  const color = GRADE_COLOR[grade] ?? "#8b7bff";
+  const color = GRADE_COLOR[grade] ?? "#5b4bf5";
   return (
     <div className="relative h-32 w-32 shrink-0">
       <svg viewBox="0 0 110 110" className="h-full w-full -rotate-90">
-        <circle cx="55" cy="55" r={r} fill="none" stroke="rgba(255,255,255,0.08)" strokeWidth="9" />
+        <circle cx="55" cy="55" r={r} fill="none" stroke="rgba(30,36,64,0.08)" strokeWidth="9" />
         <circle
           cx="55"
           cy="55"
@@ -64,7 +66,7 @@ function GradeRing({ grade, score }: { grade: string; score: number }) {
           strokeLinecap="round"
           strokeDasharray={c}
           strokeDashoffset={c * (1 - Math.min(100, Math.max(0, score)) / 100)}
-          style={{ transition: "stroke-dashoffset 1.2s cubic-bezier(0.22,1,0.36,1)", filter: `drop-shadow(0 0 8px ${color}88)` }}
+          style={{ transition: "stroke-dashoffset 1.2s cubic-bezier(0.22,1,0.36,1)" }}
         />
       </svg>
       <div className="absolute inset-0 flex flex-col items-center justify-center">
@@ -87,7 +89,7 @@ export function AiInsightsPanel() {
     setLoading(true);
     setError(null);
     try {
-      const res = await fetch(`${backendUrl.replace(/\/+$/, "")}/api/report/insights`);
+      const res = await fetch(apiUrl(backendUrl, "/api/report/insights"));
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
       setPlan(await res.json());
     } catch (err) {
@@ -106,11 +108,10 @@ export function AiInsightsPanel() {
 
   return (
     <section className="panel overflow-hidden p-5 sm:p-6">
-      <div className="pointer-events-none absolute -right-24 -top-24 h-64 w-64 rounded-full bg-[#7c5cff]/25 blur-3xl" />
 
       <div className="relative mb-5 flex flex-wrap items-start justify-between gap-3">
         <div className="flex items-center gap-3">
-          <span className="grid h-10 w-10 place-items-center rounded-xl bg-gradient-to-br from-[#7c5cff] to-[#22d3ee] text-white shadow-glow">
+          <span className="grid h-10 w-10 place-items-center rounded-xl bg-gradient-to-br from-[#5b4bf5] to-[#0ea5e9] text-white shadow-glow">
             <Sparkles className="h-5 w-5" />
           </span>
           <div>
@@ -120,22 +121,30 @@ export function AiInsightsPanel() {
             </p>
           </div>
         </div>
-        <button type="button" onClick={load} disabled={loading} className="btn btn-secondary btn-sm">
-          {loading ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <RefreshCw className="h-3.5 w-3.5" />}
-          Refresh
-        </button>
+        <div className="flex flex-wrap gap-2">
+          {plan?.ready && plan.grade && plan.focus_score !== null && (
+            <ShareWhatsApp
+              label="Share grade"
+              text={`🎯 My AttentionAI Pro focus grade: ${plan.grade} (${Math.round(plan.focus_score)}%)\n${plan.headline}\n\nCheck your own focus: ${siteUrl()}`}
+            />
+          )}
+          <button type="button" onClick={load} disabled={loading} className="btn btn-secondary btn-sm">
+            {loading ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <RefreshCw className="h-3.5 w-3.5" />}
+            Refresh
+          </button>
+        </div>
       </div>
 
-      {error && <p className="relative mb-4 text-sm text-rose-300">{error}</p>}
+      {error && <p className="relative mb-4 text-sm text-rose-600">{error}</p>}
 
       {!plan && loading && (
-        <div className="relative h-40 animate-shimmer rounded-xl bg-[linear-gradient(90deg,rgba(255,255,255,0.03),rgba(255,255,255,0.08),rgba(255,255,255,0.03))] bg-[length:200%_100%]" />
+        <div className="relative h-40 animate-shimmer rounded-xl bg-[linear-gradient(90deg,rgba(30,36,64,0.04),rgba(30,36,64,0.09),rgba(30,36,64,0.04))] bg-[length:200%_100%]" />
       )}
 
       {plan && (
         <div className="relative flex flex-col gap-6">
           {/* Grade + headline */}
-          <div className="flex flex-col items-center gap-5 rounded-2xl border border-white/[0.06] bg-ink-950/40 p-5 sm:flex-row sm:items-center">
+          <div className="flex flex-col items-center gap-5 rounded-2xl border border-ink-700 bg-ink-950/40 p-5 sm:flex-row sm:items-center">
             {plan.ready && plan.grade && plan.focus_score !== null ? (
               <GradeRing grade={plan.grade} score={plan.focus_score} />
             ) : (
@@ -151,7 +160,7 @@ export function AiInsightsPanel() {
                   {plan.strengths.map((s) => (
                     <span
                       key={s}
-                      className="inline-flex items-center gap-1.5 rounded-full border border-emerald-500/30 bg-emerald-500/10 px-2.5 py-1 text-xs text-emerald-200"
+                      className="inline-flex items-center gap-1.5 rounded-full border border-emerald-500/30 bg-emerald-500/10 px-2.5 py-1 text-xs text-emerald-600"
                     >
                       <CheckCircle2 className="h-3.5 w-3.5" />
                       {s}
@@ -166,13 +175,13 @@ export function AiInsightsPanel() {
           {plan.recommendations.length > 0 && (
             <div>
               <h3 className="mb-3 flex items-center gap-2 text-sm font-semibold text-ink-100">
-                <Lightbulb className="h-4 w-4 text-amber-300" /> What to improve, in order of impact
+                <Lightbulb className="h-4 w-4 text-amber-600" /> What to improve, in order of impact
               </h3>
               <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
                 {plan.recommendations.map((r, i) => (
                   <article
                     key={r.area}
-                    className="group animate-fade-up rounded-xl border border-white/[0.07] bg-white/[0.03] p-4 transition-all duration-300 hover:-translate-y-0.5 hover:border-accent/40"
+                    className="group animate-fade-up rounded-xl border border-ink-700 bg-ink-850 p-4 transition-all duration-300 hover:-translate-y-0.5 hover:border-accent/40"
                     style={{ animationDelay: `${i * 70}ms` }}
                   >
                     <div className="mb-2 flex items-center justify-between gap-2">
@@ -188,7 +197,7 @@ export function AiInsightsPanel() {
                       <span className="font-semibold text-accent">Do this: </span>
                       {r.action}
                     </p>
-                    <p className="mt-2 inline-flex items-center gap-1.5 text-xs text-emerald-300">
+                    <p className="mt-2 inline-flex items-center gap-1.5 text-xs text-emerald-600">
                       <Target className="h-3.5 w-3.5" /> Goal: {r.target}
                     </p>
                   </article>
@@ -205,7 +214,7 @@ export function AiInsightsPanel() {
               </h3>
               <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
                 {plan.requirements.map((q) => (
-                  <div key={q.item} className="rounded-xl border border-white/[0.06] bg-ink-950/40 p-3">
+                  <div key={q.item} className="rounded-xl border border-ink-700 bg-ink-950/40 p-3">
                     <div className="text-sm font-semibold text-ink-100">{q.item}</div>
                     <div className="mt-0.5 text-xs leading-relaxed text-ink-400">{q.detail}</div>
                   </div>
@@ -221,8 +230,8 @@ export function AiInsightsPanel() {
               {plan.next_goals.length ? (
                 <ol className="flex flex-col gap-2">
                   {plan.next_goals.map((g, i) => (
-                    <li key={g} className="flex items-center gap-3 rounded-xl border border-white/[0.06] bg-ink-950/40 p-3 text-sm text-ink-200">
-                      <span className="grid h-6 w-6 shrink-0 place-items-center rounded-full bg-gradient-to-br from-[#f472b6] to-[#7c5cff] text-xs font-bold text-white">
+                    <li key={g} className="flex items-center gap-3 rounded-xl border border-ink-700 bg-ink-950/40 p-3 text-sm text-ink-200">
+                      <span className="grid h-6 w-6 shrink-0 place-items-center rounded-full bg-gradient-to-br from-[#ec4899] to-[#5b4bf5] text-xs font-bold text-white">
                         {i + 1}
                       </span>
                       {g}

@@ -12,91 +12,34 @@ import {
 } from "react-native";
 import { LinearGradient } from "expo-linear-gradient";
 import * as Haptics from "expo-haptics";
-import Svg, { Defs, RadialGradient, Rect, Stop } from "react-native-svg";
 import { colors, gradients } from "@/lib/theme";
 
 const native = Platform.OS !== "web";
 
+let hapticsOn = true;
+
+/** Turned off from Settings → Haptic feedback. */
+export function setHapticsEnabled(on: boolean) {
+  hapticsOn = on;
+}
+
 export function tapHaptic() {
-  if (Platform.OS === "web") return;
+  if (Platform.OS === "web" || !hapticsOn) return;
   Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => undefined);
 }
 
-/* ---------- Animated aurora backdrop ---------- */
+/* ---------- Screen backdrop ---------- */
 
-function Orb({
-  color,
-  size,
-  style,
-  duration,
-  dx,
-  dy,
-}: {
-  color: string;
-  size: number;
-  style: StyleProp<ViewStyle>;
-  duration: number;
-  dx: number;
-  dy: number;
-}) {
-  const t = useState(() => new Animated.Value(0))[0];
-  useEffect(() => {
-    const loop = Animated.loop(
-      Animated.sequence([
-        Animated.timing(t, { toValue: 1, duration, easing: Easing.inOut(Easing.sin), useNativeDriver: native }),
-        Animated.timing(t, { toValue: 0, duration, easing: Easing.inOut(Easing.sin), useNativeDriver: native }),
-      ])
-    );
-    loop.start();
-    return () => loop.stop();
-  }, [t, duration]);
-
-  const id = `orb-${color.replace(/[^a-z0-9]/gi, "")}`;
-  return (
-    <Animated.View
-      pointerEvents="none"
-      style={[
-        { position: "absolute", width: size, height: size },
-        style,
-        {
-          transform: [
-            { translateX: t.interpolate({ inputRange: [0, 1], outputRange: [0, dx] }) },
-            { translateY: t.interpolate({ inputRange: [0, 1], outputRange: [0, dy] }) },
-            { scale: t.interpolate({ inputRange: [0, 1], outputRange: [1, 1.15] }) },
-          ],
-        },
-      ]}
-    >
-      <Svg width={size} height={size}>
-        <Defs>
-          <RadialGradient id={id} cx="50%" cy="50%" r="50%">
-            <Stop offset="0" stopColor={color} stopOpacity={0.5} />
-            <Stop offset="0.45" stopColor={color} stopOpacity={0.18} />
-            <Stop offset="1" stopColor={color} stopOpacity={0} />
-          </RadialGradient>
-        </Defs>
-        <Rect width={size} height={size} fill={`url(#${id})`} />
-      </Svg>
-    </Animated.View>
-  );
-}
-
-/** Full-screen gradient with slowly drifting colour glows. Sits behind content. */
+/** Light screen background with a faint brand tint at the top. Solid colours only, no blur. */
 export function AuroraBackdrop() {
   return (
     <View style={StyleSheet.absoluteFill} pointerEvents="none">
+      <View style={[StyleSheet.absoluteFill, { backgroundColor: colors.bg }]} />
       <LinearGradient
-        colors={gradients.backdrop}
+        colors={["rgba(91,75,245,0.07)", "rgba(14,165,233,0.03)", "rgba(244,246,251,0)"]}
         start={{ x: 0, y: 0 }}
-        end={{ x: 0.6, y: 1 }}
-        style={StyleSheet.absoluteFill}
-      />
-      <Orb color="#7c5cff" size={460} style={{ top: -160, left: -140 }} duration={9000} dx={60} dy={40} />
-      <Orb color="#22d3ee" size={380} style={{ top: 220, right: -170 }} duration={11000} dx={-50} dy={70} />
-      <Orb color="#f472b6" size={340} style={{ bottom: -140, left: -60 }} duration={13000} dx={70} dy={-50} />
-      <LinearGradient
-        colors={["transparent", "rgba(7,10,34,0.55)"]}
-        style={StyleSheet.absoluteFill}
+        end={{ x: 0.4, y: 1 }}
+        style={{ position: "absolute", top: 0, left: 0, right: 0, height: 320 }}
       />
     </View>
   );
@@ -226,7 +169,7 @@ export function ScanOverlay({ height }: { height: number }) {
   }, [v]);
   return (
     <View style={StyleSheet.absoluteFill} pointerEvents="none">
-      <View style={[StyleSheet.absoluteFill, { backgroundColor: "rgba(11,16,48,0.35)" }]} />
+      <View style={[StyleSheet.absoluteFill, { backgroundColor: "rgba(11,16,40,0.25)" }]} />
       <Animated.View
         style={{
           position: "absolute",
@@ -237,10 +180,10 @@ export function ScanOverlay({ height }: { height: number }) {
         }}
       >
         <LinearGradient
-          colors={["transparent", "rgba(34,211,238,0.28)", "rgba(34,211,238,0.9)"]}
+          colors={["transparent", "rgba(56,189,248,0.25)", "rgba(56,189,248,0.85)"]}
           style={{ flex: 1 }}
         />
-        <View style={{ height: 2, backgroundColor: colors.accent2 }} />
+        <View style={{ height: 2, backgroundColor: "#38bdf8" }} />
       </Animated.View>
     </View>
   );

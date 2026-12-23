@@ -1,0 +1,14 @@
+# Lite install for small servers (e.g. Render free plan, 512 MB RAM).
+# Runs MediaPipe face/gaze/pose/fatigue analysis; YOLOv8 and TensorFlow Grad-CAM are left out.
+# Start with ENABLE_TF=0 ENABLE_YOLO=0.
+opencv-python>=4.9.0
+mediapipe>=0.10.14
+numpy>=1.26.0
+scipy>=1.11.0
+Pillow>=10.0.0
+pandas>=2.1.0
+fastapi>=0.115.0
+uvicorn>=0.30.0
+python-multipart>=0.0.9
+cryptography>=42.0.0
+pillow-heif>=0.16.0

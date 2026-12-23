@@ -21,7 +21,7 @@ function ImageFrame({ src, alt, empty }: { src?: string | null; alt: string; emp
 export function GradCamPanel({ data }: { data: AttentionTelemetry | null }) {
   if (!data || !data.face_detected) {
     return (
-      <Panel title="Grad-CAM & landmark saliency">
+      <Panel title="Grad-CAM & landmark saliency" icon={Flame} gradient="amber">
         <EmptyState icon={Flame}>
           Analyze a photo with a visible face to compare the TensorFlow Grad-CAM map with the
           MediaPipe landmark saliency map.
@@ -34,7 +34,7 @@ export function GradCamPanel({ data }: { data: AttentionTelemetry | null }) {
 
   return (
     <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
-      <Panel title="Grad-CAM" description="TensorFlow MobileNetV2 activation map">
+      <Panel title="Grad-CAM" description="TensorFlow MobileNetV2 activation map" icon={Flame} gradient="amber">
         <ImageFrame
           src={data.gradcam_image}
           alt="TensorFlow Grad-CAM heatmap"
@@ -56,7 +56,7 @@ export function GradCamPanel({ data }: { data: AttentionTelemetry | null }) {
         {tf?.summary_note && <p className="mt-3 text-sm text-ink-400">{tf.summary_note}</p>}
       </Panel>
 
-      <Panel title="Landmark saliency" description="MediaPipe face mesh regions">
+      <Panel title="Landmark saliency" description="MediaPipe face mesh regions" icon={Flame} gradient="pink">
         <ImageFrame
           src={data.saliency_image}
           alt="Landmark saliency heatmap"

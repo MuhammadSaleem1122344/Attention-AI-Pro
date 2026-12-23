@@ -46,6 +46,10 @@ def load_image_from_pil(pil_image: Image.Image) -> np.ndarray:
     return validate_frame(bgr)
 
 
+# Refuse "decompression bomb" images (huge dimensions in a small file).
+Image.MAX_IMAGE_PIXELS = 50_000_000
+
+
 def load_image_from_bytes(data: Union[bytes, bytearray, memoryview]) -> np.ndarray:
     """Decode raw image bytes (e.g., from Streamlit uploader) into a BGR ndarray."""
     if not data:

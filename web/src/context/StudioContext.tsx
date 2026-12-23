@@ -8,7 +8,7 @@ import React, {
   useRef,
   useState,
 } from "react";
-import { getDefaultBackendUrl } from "@/lib/backend";
+import { apiUrl, getDefaultBackendUrl } from "@/lib/backend";
 import type { TimelinePoint } from "@/components/TimelineReportsPanel";
 import type {
   AttentionTelemetry,
@@ -78,7 +78,7 @@ export function StudioProvider({ children }: { children: React.ReactNode }) {
     const timeout = setTimeout(() => controller.abort(), 4000);
     try {
       const clean = backendUrl.replace(/\/+$/, "");
-      const res = await fetch(`${clean}/api/health`, { signal: controller.signal });
+      const res = await fetch(apiUrl(clean, "/api/health"), { signal: controller.signal });
       if (res.ok) {
         const json = await res.json();
         setBackendConnected(true);
@@ -178,7 +178,7 @@ export function StudioProvider({ children }: { children: React.ReactNode }) {
   const resetSession = useCallback(async () => {
     try {
       const clean = backendUrl.replace(/\/+$/, "");
-      await fetch(`${clean}/api/session/reset`, { method: "POST" });
+      await fetch(apiUrl(clean, "/api/session/reset"), { method: "POST" });
     } catch {
       // ignore if offline
     }

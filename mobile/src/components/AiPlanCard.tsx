@@ -19,7 +19,7 @@ const GRADE_COLOR: Record<string, string> = {
 const PRIORITY: Record<Recommendation["priority"], { fg: string; bg: string }> = {
   high: { fg: colors.bad, bg: colors.badSoft },
   medium: { fg: colors.warn, bg: colors.warnSoft },
-  low: { fg: colors.accent2, bg: "rgba(34,211,238,0.14)" },
+  low: { fg: "#0369a1", bg: "#e6f4fb" },
 };
 
 function GradeRing({ grade, score }: { grade: string; score: number }) {
@@ -30,7 +30,7 @@ function GradeRing({ grade, score }: { grade: string; score: number }) {
   return (
     <View style={{ width: size, height: size, alignItems: "center", justifyContent: "center" }}>
       <Svg width={size} height={size} viewBox="0 0 104 104" style={{ position: "absolute", transform: [{ rotate: "-90deg" }] }}>
-        <Circle cx="52" cy="52" r={r} stroke="rgba(255,255,255,0.08)" strokeWidth={9} fill="none" />
+        <Circle cx="52" cy="52" r={r} stroke={colors.raised} strokeWidth={9} fill="none" />
         <Circle
           cx="52"
           cy="52"
@@ -69,11 +69,11 @@ export function AiPlanCard({
           <IconButton icon="refresh-cw" label="Refresh plan" onPress={onRefresh} />
         )
       }
-      style={{ borderColor: "rgba(139,123,255,0.35)" }}
+      style={{ borderColor: colors.border }}
     >
       <LinearGradient
         pointerEvents="none"
-        colors={["rgba(124,92,255,0.22)", "rgba(34,211,238,0.06)", "transparent"]}
+        colors={["#f1efff", "#f7fbff", "#ffffff"]}
         start={{ x: 0, y: 0 }}
         end={{ x: 1, y: 1 }}
         style={StyleSheet.absoluteFill}

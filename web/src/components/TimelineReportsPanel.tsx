@@ -2,6 +2,7 @@
 
 import React, { useEffect, useRef, useState } from "react";
 import { HistoryTable } from "@/components/HistoryTable";
+import { Activity, ClipboardList } from "lucide-react";
 import { Panel, Stat } from "@/components/ui";
 import type { HistoryRow, SessionSummary } from "@/types/attention";
 
@@ -12,8 +13,8 @@ export interface TimelinePoint {
 
 const CHART_HEIGHT = 220;
 const SERIES = [
-  { key: "attention" as const, label: "Attention", color: "#7da7ff" },
-  { key: "fatigue" as const, label: "Fatigue", color: "#fb923c" },
+  { key: "attention" as const, label: "Attention", color: "#5b4bf5" },
+  { key: "fatigue" as const, label: "Fatigue", color: "#f97316" },
 ];
 
 export function TimelineReportsPanel({
@@ -64,19 +65,19 @@ export function TimelineReportsPanel({
     ctx.textBaseline = "middle";
     for (let pct = 0; pct <= 100; pct += 25) {
       const y = yFor(pct);
-      ctx.strokeStyle = pct === 0 ? "#3a3d44" : "#1d1f23";
+      ctx.strokeStyle = pct === 0 ? "rgba(30,36,64,0.18)" : "rgba(30,36,64,0.07)";
       ctx.lineWidth = 1;
       ctx.beginPath();
       ctx.moveTo(left, Math.round(y) + 0.5);
       ctx.lineTo(width - right, Math.round(y) + 0.5);
       ctx.stroke();
-      ctx.fillStyle = "#6b6f78";
+      ctx.fillStyle = "#8a93aa";
       ctx.textAlign = "right";
       ctx.fillText(`${pct}`, left - 8, y);
     }
 
     if (timeline.length < 2) {
-      ctx.fillStyle = "#8f939c";
+      ctx.fillStyle = "#8a93aa";
       ctx.font = "13px system-ui, sans-serif";
       ctx.textAlign = "center";
       ctx.fillText("Analyze at least two frames to see the trend.", left + plotW / 2, top + plotH / 2);
@@ -87,6 +88,25 @@ export function TimelineReportsPanel({
     const xFor = (i: number) => left + (i / Math.max(1, slice.length - 1)) * plotW;
 
     for (const s of SERIES) {
+      // Soft gradient area under each line
+      const grad = ctx.createLinearGradient(0, top, 0, top + plotH);
+      grad.addColorStop(0, s.color + "55");
+      grad.addColorStop(1, s.color + "00");
+      ctx.fillStyle = grad;
+      ctx.beginPath();
+      slice.forEach((pt, i) => {
+        const x = xFor(i);
+        const y = yFor(pt[s.key]);
+        if (i === 0) ctx.moveTo(x, y);
+        else ctx.lineTo(x, y);
+      });
+      ctx.lineTo(xFor(slice.length - 1), top + plotH);
+      ctx.lineTo(xFor(0), top + plotH);
+      ctx.closePath();
+      ctx.fill();
+
+      ctx.shadowColor = s.color;
+      ctx.shadowBlur = 0;
       ctx.strokeStyle = s.color;
       ctx.lineWidth = 2;
       ctx.lineJoin = "round";
@@ -98,6 +118,7 @@ export function TimelineReportsPanel({
         else ctx.lineTo(x, y);
       });
       ctx.stroke();
+      ctx.shadowBlur = 0;
     }
   }, [timeline, width]);
 
@@ -108,6 +129,7 @@ export function TimelineReportsPanel({
       <Panel
         title="Attention and fatigue over time"
         description="Last 80 analyzed frames, in percent"
+        icon={Activity}
         actions={
           <div className="flex flex-wrap items-center gap-4 text-xs text-ink-300">
             {SERIES.map((s) => (
@@ -131,7 +153,7 @@ export function TimelineReportsPanel({
         />
       </Panel>
 
-      <Panel title="Session summary">
+      <Panel title="Session summary" icon={ClipboardList} gradient="violet">
         <div className="mb-5 grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-5">
           <Stat label="Frames / photos" value={summary?.total_frames ?? 0} />
           <Stat label="Avg. attention" value={`${summary?.avg_attention_score ?? 0}%`} />
@@ -140,7 +162,7 @@ export function TimelineReportsPanel({
           <Stat
             label="Phone alerts"
             value={summary?.phone_alerts ?? 0}
-            valueClass={summary?.phone_alerts ? "text-rose-300" : "text-ink-100"}
+            valueClass={summary?.phone_alerts ? "text-rose-600" : "text-ink-100"}
           />
         </div>
 

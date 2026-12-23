@@ -3,7 +3,7 @@
 @tailwind utilities;
 
 :root {
-  color-scheme: dark;
+  color-scheme: light;
 }
 
 @layer base {
@@ -15,29 +15,34 @@
     @apply min-h-screen overflow-x-hidden bg-ink-950 font-sans text-ink-100 antialiased;
   }
 
+  h1,
+  h2,
+  h3 {
+    font-family: var(--font-display), var(--font-sans), sans-serif;
+  }
+
   :focus-visible {
-    outline: 2px solid #8b7bff;
+    outline: 2px solid #5b4bf5;
     outline-offset: 2px;
   }
 
   input[type="range"] {
-    accent-color: #8b7bff;
+    accent-color: #5b4bf5;
   }
 
   ::selection {
-    background: rgba(139, 123, 255, 0.35);
+    background: rgba(91, 75, 245, 0.18);
   }
 }
 
 @layer components {
-  /* Frosted-glass surface used by every card. */
+  /* Solid white card: crisp border, soft layered shadow, gentle lift on hover. No blur. */
   .panel {
-    @apply relative rounded-2xl border border-white/[0.08] bg-ink-900/55 shadow-card backdrop-blur-xl transition-[border-color,transform,box-shadow] duration-300;
-    background-image: linear-gradient(180deg, rgba(255, 255, 255, 0.045), rgba(255, 255, 255, 0) 120px);
+    @apply relative rounded-2xl border border-ink-700 bg-white shadow-card transition-[border-color,transform,box-shadow] duration-300 ease-out;
   }
 
   .panel:hover {
-    @apply border-white/[0.14];
+    @apply border-ink-600/70 shadow-lift;
   }
 
   /* Older pages use this name; keep them on the same design. */
@@ -50,7 +55,7 @@
   }
 
   .field {
-    @apply h-9 w-full rounded-lg border border-ink-700 bg-ink-950/70 px-2.5 text-sm text-ink-100 outline-none transition-colors focus:border-accent;
+    @apply h-9 w-full rounded-lg border border-ink-700 bg-white px-2.5 text-sm text-ink-100 outline-none transition-colors focus:border-accent focus:ring-4 focus:ring-accent/10;
   }
 
   .btn {
@@ -62,19 +67,21 @@
   }
 
   .btn-primary {
-    @apply bg-gradient-to-r from-[#7c5cff] via-[#5b7cff] to-[#22d3ee] text-white shadow-glow hover:brightness-110 hover:-translate-y-px;
+    @apply bg-gradient-to-r from-[#5b4bf5] via-[#4f6bff] to-[#0ea5e9] bg-[length:200%_100%] bg-left text-white shadow-glow hover:-translate-y-px hover:bg-right;
+    transition-property: background-position, transform, box-shadow, opacity;
+    transition-duration: 450ms;
   }
 
   .btn-secondary {
-    @apply border border-white/10 bg-white/[0.04] text-ink-200 hover:border-accent/50 hover:bg-white/[0.08] hover:text-white;
+    @apply border border-ink-700 bg-white text-ink-200 shadow-sm hover:-translate-y-px hover:border-accent/40 hover:text-accent;
   }
 
   .btn-danger {
-    @apply border border-rose-500/30 bg-rose-500/10 text-rose-200 hover:bg-rose-500/20;
+    @apply border border-rose-200 bg-rose-50 text-rose-700 hover:bg-rose-100;
   }
 
   .text-gradient {
-    @apply bg-gradient-to-r from-[#a78bfa] via-[#7da7ff] to-[#22d3ee] bg-clip-text text-transparent;
+    @apply bg-gradient-to-r from-[#5b4bf5] via-[#4f6bff] to-[#0ea5e9] bg-clip-text text-transparent;
   }
 
   .data-table {
@@ -82,7 +89,7 @@
   }
 
   .data-table th {
-    @apply whitespace-nowrap border-b border-ink-700 px-3 py-2 text-xs font-medium text-ink-400 first:pl-0 last:pr-0;
+    @apply whitespace-nowrap border-b border-ink-700 px-3 py-2 text-xs font-semibold uppercase tracking-wide text-ink-400 first:pl-0 last:pr-0;
   }
 
   .data-table td {
@@ -90,7 +97,7 @@
   }
 
   .data-table tbody tr {
-    @apply transition-colors hover:bg-white/[0.03];
+    @apply transition-colors hover:bg-ink-850;
   }
 
   .data-table tbody tr:last-child td {
@@ -110,30 +117,32 @@
   .page-enter > * > *:nth-child(n + 7) { animation-delay: 360ms; }
 }
 
-/* Animated aurora backdrop behind the whole app. */
-.aurora {
+/* Page backdrop: soft tinted wash at the top and a faint dot grid. Pure gradients, no blur. */
+.backdrop {
   position: fixed;
   inset: 0;
   z-index: -1;
-  overflow: hidden;
   pointer-events: none;
-  background: radial-gradient(1200px 700px at 10% -10%, #1b2160 0%, transparent 60%),
-    linear-gradient(160deg, #10164a 0%, #0a0e30 45%, #070a22 100%);
+  background:
+    radial-gradient(900px 420px at 12% -8%, rgba(91, 75, 245, 0.10), transparent 70%),
+    radial-gradient(800px 380px at 92% 0%, rgba(14, 165, 233, 0.09), transparent 70%),
+    linear-gradient(180deg, #f7f8fd 0%, #f4f6fb 40%, #f1f4fa 100%);
 }
-.aurora-blob {
-  position: absolute;
-  border-radius: 9999px;
-  filter: blur(90px);
-  opacity: 0.45;
-  will-change: transform;
-}
-.aurora-grid {
+.backdrop::after {
+  content: "";
   position: absolute;
   inset: 0;
-  background-image: linear-gradient(rgba(255, 255, 255, 0.025) 1px, transparent 1px),
-    linear-gradient(90deg, rgba(255, 255, 255, 0.025) 1px, transparent 1px);
-  background-size: 48px 48px;
-  mask-image: radial-gradient(ellipse at 50% 0%, black 0%, transparent 70%);
+  background-image: radial-gradient(rgba(30, 36, 64, 0.07) 1px, transparent 1px);
+  background-size: 22px 22px;
+  mask-image: linear-gradient(180deg, black 0%, transparent 55%);
+  -webkit-mask-image: linear-gradient(180deg, black 0%, transparent 55%);
+}
+
+/* Moving sheen across a surface (used on hero and skeletons). */
+.sheen {
+  background-image: linear-gradient(110deg, transparent 30%, rgba(255, 255, 255, 0.55) 50%, transparent 70%);
+  background-size: 250% 100%;
+  animation: shimmer 2.6s linear infinite;
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -149,7 +158,7 @@
 /* Thin, quiet scrollbars */
 * {
   scrollbar-width: thin;
-  scrollbar-color: #3a4383 transparent;
+  scrollbar-color: #c6ccdb transparent;
 }
 ::-webkit-scrollbar {
   width: 8px;
@@ -159,7 +168,7 @@
   background: transparent;
 }
 ::-webkit-scrollbar-thumb {
-  background: #3a4383;
+  background: #c6ccdb;
   border-radius: 999px;
 }
 
@@ -172,8 +181,15 @@
 
 @keyframes float-slow {
   0%, 100% { transform: translateY(0); }
-  50% { transform: translateY(-10px); }
+  50% { transform: translateY(-8px); }
 }
 .float-slow {
   animation: float-slow 6s ease-in-out infinite;
+}
+
+@keyframes spin-slow {
+  to { transform: rotate(360deg); }
+}
+.spin-slow {
+  animation: spin-slow 18s linear infinite;
 }

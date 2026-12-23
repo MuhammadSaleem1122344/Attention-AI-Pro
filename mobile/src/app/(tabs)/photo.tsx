@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from "react";
-import { Image, Platform, StyleSheet, Text, View, useWindowDimensions } from "react-native";
+import { Image, Platform, StyleSheet, Text, View } from "react-native";
 import * as ImagePicker from "expo-image-picker";
 import { Feather } from "@expo/vector-icons";
 import { LinearGradient } from "expo-linear-gradient";
@@ -15,11 +15,12 @@ import {
   SignalsCard,
 } from "@/components/analysis";
 import { FadeIn, GradientTile, PressableScale, ScanOverlay } from "@/components/motion";
-import { Badge, Banner, Card, Columns, Screen } from "@/components/ui";
+import { Badge, Banner, Button, Card, Columns, Screen, useLayout } from "@/components/ui";
 import { useStudio } from "@/context/StudioContext";
 import { AnalysisRejected, analyzePhoto } from "@/lib/api";
+import { scoreShareText, shareOnWhatsApp, siteUrl } from "@/lib/share";
 import { ensureCameraPermission, ensureLibraryPermission, prepareForUpload } from "@/lib/media";
-import { colors, glow, gradients, radius, space, type } from "@/lib/theme";
+import { colors, gradients, radius, shadow, space, type } from "@/lib/theme";
 
 type Notice = { kind: "error" | "warn" | "ok"; message: string } | null;
 type Stage = "idle" | "preparing" | "uploading";
@@ -54,7 +55,7 @@ function ActionTile({
       accessibilityLabel={title}
       style={[styles.tile, disabled && { opacity: 0.5 }]}
     >
-      <GradientTile colors={colorsFrom} size={52} radius={16} style={glow(colorsFrom[0])}>
+      <GradientTile colors={colorsFrom} size={52} radius={16}>
         <Feather name={icon} size={24} color={colors.white} />
       </GradientTile>
       <View style={{ flex: 1, minWidth: 0 }}>
@@ -70,7 +71,8 @@ function ActionTile({
 
 export default function PhotoScreen() {
   const { backendUrl, config, photoTelemetry, recordTelemetry, history, connection } = useStudio();
-  const { width } = useWindowDimensions();
+  const { width } = useLayout();
+  const [lastAsset, setLastAsset] = useState<ImagePicker.ImagePickerAsset | null>(null);
   const [stage, setStage] = useState<Stage>("idle");
   const [notice, setNotice] = useState<Notice>(null);
   const [preview, setPreview] = useState<{ uri: string; ratio: number } | null>(null);
@@ -79,6 +81,7 @@ export default function PhotoScreen() {
 
   const run = async (asset: ImagePicker.ImagePickerAsset) => {
     setNotice(null);
+    setLastAsset(asset);
     setPreview({ uri: asset.uri, ratio: asset.width && asset.height ? asset.width / asset.height : 3 / 4 });
     setStage("preparing");
     try {
@@ -87,6 +90,7 @@ export default function PhotoScreen() {
       const data = await analyzePhoto(backendUrl, image, config);
       recordTelemetry(data);
       setPreview(null);
+      setLastAsset(null);
       if (data.guard_note) {
         setNotice({ kind: "warn", message: `Analyzed, but: ${data.guard_note} Results may be less accurate.` });
       } else if (data.yolo_scene?.phone_detected) {
@@ -102,10 +106,15 @@ export default function PhotoScreen() {
         message:
           err instanceof AnalysisRejected
             ? `Photo rejected: ${err.message}`
-            : `${(err as Error).message}${connection === "offline" ? " Open Settings to set the backend address." : ""}`,
+            : `${(err as Error).message} ${
+                connection === "offline"
+                  ? "The phone can't reach the AI server: check Settings → Server, and run allow-phone-access.cmd on the PC."
+                  : "Press Retry to try again."
+              }`,
       });
     } finally {
       setStage("idle");
+      setPreview(null);
     }
   };
 
@@ -153,13 +162,14 @@ export default function PhotoScreen() {
   return (
     <Screen
       title="Photo analysis"
-      subtitle="One clear photo of your face, looking at the screen."
-      right={<Badge label="Face check" tone="good" icon="shield" />}
+      subtitle="Selfie or any picture from your gallery"
+      icon="camera"
+      right={<Badge label="Any photo" tone="good" icon="check" />}
     >
       {/* Capture card */}
       <View style={styles.hero}>
         <LinearGradient
-          colors={["rgba(124,92,255,0.28)", "rgba(34,211,238,0.10)", "rgba(255,255,255,0.03)"]}
+          colors={["#f1efff", "#ffffff", "#eaf6fd"]}
           start={{ x: 0, y: 0 }}
           end={{ x: 1, y: 1 }}
           style={StyleSheet.absoluteFill}
@@ -216,18 +226,39 @@ export default function PhotoScreen() {
             <View style={styles.privacy}>
               <Feather name="lock" size={12} color={colors.textMuted} />
               <Text style={[type.small, { flex: 1 }]}>
-                Any picture is analyzed. A clear, front-facing face gives the most accurate result.
+                Pictures are analyzed in memory and never saved. A clear, front-facing face gives the best result.
               </Text>
             </View>
           </View>
         )}
       </View>
 
-      {notice && <Banner kind={notice.kind} message={notice.message} onClose={() => setNotice(null)} />}
+      {notice && (
+        <Banner
+          kind={notice.kind}
+          message={notice.message}
+          onClose={() => setNotice(null)}
+          action={
+            notice.kind === "error" && lastAsset ? (
+              <Button label="Retry upload" icon="refresh-cw" size="sm" variant="secondary" onPress={() => run(lastAsset)} />
+            ) : undefined
+          }
+        />
+      )}
 
       {data && (
         <>
           <KpiGrid data={data} />
+          {data.face_detected && (
+            <Button
+              label="Share my score on WhatsApp"
+              icon="message-circle"
+              variant="secondary"
+              onPress={() =>
+                shareOnWhatsApp(scoreShareText(data.attention_score, data.state_label, siteUrl(backendUrl)))
+              }
+            />
+          )}
           <Columns ratio={[1.15, 1]} breakpoint={900}>
             <Card title="Result" subtitle={data.source}>
               <ResultViewer data={data} />
@@ -257,10 +288,11 @@ const styles = StyleSheet.create({
   hero: {
     borderRadius: radius.xl,
     borderWidth: 1,
-    borderColor: "rgba(139,123,255,0.35)",
+    borderColor: colors.border,
     padding: space.lg,
     overflow: "hidden",
     backgroundColor: colors.surface,
+    ...(shadow as object),
   },
   heroHead: { flexDirection: "row", alignItems: "center", gap: space.md },
   tiles: { flexDirection: "row", flexWrap: "wrap", gap: space.sm },
@@ -272,7 +304,7 @@ const styles = StyleSheet.create({
     gap: space.md,
     padding: space.md,
     borderRadius: radius.lg,
-    backgroundColor: colors.inset,
+    backgroundColor: colors.surface,
     borderWidth: 1,
     borderColor: colors.border,
   },
@@ -283,9 +315,9 @@ const styles = StyleSheet.create({
     alignSelf: "center",
     borderRadius: radius.lg,
     overflow: "hidden",
-    backgroundColor: colors.inset,
+    backgroundColor: colors.stage,
     borderWidth: 1,
-    borderColor: "rgba(34,211,238,0.45)",
+    borderColor: "rgba(14,165,233,0.45)",
   },
   previewStatus: {
     position: "absolute",
@@ -297,7 +329,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 12,
     height: 30,
     borderRadius: radius.pill,
-    backgroundColor: "rgba(11,16,48,0.8)",
+    backgroundColor: colors.stageSoft,
   },
   previewStatusText: { color: colors.white, fontSize: 12, fontWeight: "700" },
 });

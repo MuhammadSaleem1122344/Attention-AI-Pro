@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useEffect, useRef } from "react";
+import { Box } from "lucide-react";
 import { Badge, Panel, Stat } from "@/components/ui";
 import { scoreHex } from "@/lib/score";
 import type { GazePoseData } from "@/types/attention";
@@ -113,7 +114,7 @@ export function HeadPose3DWidget({
         };
       };
 
-      ctx.strokeStyle = "#2a2c32";
+      ctx.strokeStyle = "rgba(30,36,64,0.08)";
       ctx.lineWidth = 1;
       ctx.beginPath();
       ctx.ellipse(w / 2, h / 2, ringR, ringR, 0, 0, Math.PI * 2);
@@ -123,7 +124,7 @@ export function HeadPose3DWidget({
       ctx.stroke();
 
       const pts = HEAD_VERTS.map(rotate).map(project);
-      const accent = gp ? scoreHex(poseRef.current.score) : "#8f939c";
+      const accent = gp ? scoreHex(poseRef.current.score) : "#8a93aa";
 
       ctx.strokeStyle = accent;
       ctx.lineWidth = 1.5;
@@ -135,7 +136,7 @@ export function HeadPose3DWidget({
       }
 
       for (const idx of [13, 14, 15]) {
-        ctx.fillStyle = idx === 15 ? "#f7f7f8" : "#7da7ff";
+        ctx.fillStyle = idx === 15 ? "#0f1430" : "#5b4bf5";
         ctx.beginPath();
         ctx.arc(pts[idx].x, pts[idx].y, 3, 0, Math.PI * 2);
         ctx.fill();
@@ -148,14 +149,14 @@ export function HeadPose3DWidget({
       const eyeMidX = (pts[13].x + pts[14].x) / 2;
       const eyeMidY = (pts[13].y + pts[14].y) / 2;
 
-      ctx.strokeStyle = "#7da7ff";
+      ctx.strokeStyle = "#5b4bf5";
       ctx.lineWidth = 2;
       ctx.beginPath();
       ctx.moveTo(eyeMidX, eyeMidY);
       ctx.lineTo(rayEnd.x, rayEnd.y);
       ctx.stroke();
 
-      ctx.fillStyle = "#7da7ff";
+      ctx.fillStyle = "#5b4bf5";
       ctx.beginPath();
       ctx.arc(rayEnd.x, rayEnd.y, 3.5, 0, Math.PI * 2);
       ctx.fill();
@@ -170,6 +171,8 @@ export function HeadPose3DWidget({
   return (
     <Panel
       title="Head pose & gaze"
+      icon={Box}
+      gradient="violet"
       actions={<Badge tone={gazePose ? "accent" : "neutral"}>{gazePose ? "Live" : "Idle"}</Badge>}
     >
       <canvas

@@ -3,57 +3,85 @@ import { StyleSheet, Text, View } from "react-native";
 import { LinearGradient } from "expo-linear-gradient";
 import { router } from "expo-router";
 import { Feather } from "@expo/vector-icons";
+import Svg, { Circle } from "react-native-svg";
 import { KpiGrid } from "@/components/analysis";
 import { GradientTile, PressableScale } from "@/components/motion";
 import {
   Banner,
-  Button,
   Card,
-  Columns,
   Grid,
+  ListTile,
   Screen,
+  SectionLabel,
   Stat,
   StatusDot,
   type IconName,
 } from "@/components/ui";
 import { useStudio } from "@/context/StudioContext";
 import { cleanBase } from "@/lib/api";
-import { colors, glow, gradients, radius, space, type } from "@/lib/theme";
+import { serverKind } from "@/lib/prefs";
+import { colors, gradients, radius, shadow, space, type } from "@/lib/theme";
 
-const WS_GRADIENTS = [gradients.primary, gradients.pink, gradients.green] as const;
-const ENGINE_GRADIENTS = [gradients.violet, gradients.cyan, gradients.pink, gradients.green] as const;
-
-const WORKSPACES: { href: "/photo" | "/live" | "/reports"; icon: IconName; title: string; desc: string }[] = [
-  {
-    href: "/photo",
-    icon: "image",
-    title: "Photo analysis",
-    desc: "Take or choose a face photo for a full report: score, head pose, Grad-CAM and objects.",
-  },
-  {
-    href: "/live",
-    icon: "video",
-    title: "Live tracking",
-    desc: "Stream the front camera to the backend and watch attention and fatigue update in real time.",
-  },
-  {
-    href: "/reports",
-    icon: "file-text",
-    title: "Reports",
-    desc: "Session trend, history and a shareable PDF report.",
-  },
+const QUICK: { href: "/photo" | "/live" | "/reports" | "/settings"; icon: IconName; label: string; grad: readonly [string, string, ...string[]] }[] = [
+  { href: "/photo", icon: "camera", label: "Selfie", grad: gradients.pink },
+  { href: "/live", icon: "video", label: "Go live", grad: gradients.primary },
+  { href: "/reports", icon: "award", label: "AI plan", grad: gradients.green },
+  { href: "/settings", icon: "settings", label: "Settings", grad: gradients.amber },
 ];
 
-const ENGINES: { icon: IconName; name: string; detail: string }[] = [
-  { icon: "layers", name: "MediaPipe face mesh", detail: "478 landmarks, iris gaze, blinks, expressions" },
-  { icon: "box", name: "YOLOv8", detail: "Phones and other people in view" },
-  { icon: "activity", name: "TensorFlow Grad-CAM", detail: "MobileNetV2 activation map" },
-  { icon: "shield", name: "User-face check", detail: "Rejects photos without a clear user face" },
+const ENGINES: { icon: IconName; name: string; detail: string; tint: string }[] = [
+  { icon: "layers", name: "MediaPipe face mesh", detail: "478 landmarks, iris gaze, blinks", tint: colors.violet },
+  { icon: "box", name: "YOLOv8", detail: "Phones and other people in view", tint: "#2563eb" },
+  { icon: "activity", name: "TensorFlow Grad-CAM", detail: "Neural focus map", tint: colors.orange },
+  { icon: "shield", name: "Face quality check", detail: "Flags unclear faces, analyzes every photo", tint: colors.good },
 ];
+
+const TIPS = [
+  "Put your phone face-down and out of reach — it is the #1 focus breaker.",
+  "Every 20 minutes, look 20 feet away for 20 seconds to rest your eyes.",
+  "Sit with soft light in front of you, not a bright window behind you.",
+  "Work in 25-minute blocks with a 5-minute break between them.",
+  "Keep the screen at eye level, about an arm's length away.",
+];
+
+function greeting() {
+  const h = new Date().getHours();
+  return h < 12 ? "Good morning" : h < 17 ? "Good afternoon" : "Good evening";
+}
+
+function ScoreRing({ score }: { score: number | null }) {
+  const r = 34;
+  const c = 2 * Math.PI * r;
+  const pct = score == null ? 0 : Math.max(0, Math.min(100, score)) / 100;
+  return (
+    <View style={{ width: 84, height: 84, alignItems: "center", justifyContent: "center" }}>
+      <Svg width={84} height={84} style={StyleSheet.absoluteFill}>
+        <Circle cx={42} cy={42} r={r} stroke="rgba(255,255,255,0.22)" strokeWidth={8} fill="none" />
+        <Circle
+          cx={42}
+          cy={42}
+          r={r}
+          stroke={colors.white}
+          strokeWidth={8}
+          fill="none"
+          strokeLinecap="round"
+          strokeDasharray={`${c} ${c}`}
+          strokeDashoffset={c * (1 - pct)}
+          transform="rotate(-90 42 42)"
+        />
+      </Svg>
+      <Text style={styles.ringValue}>{score == null ? "—" : Math.round(score)}</Text>
+      <Text style={styles.ringLabel}>focus</Text>
+    </View>
+  );
+}
 
 export default function HomeScreen() {
-  const { connection, backendUrl, refreshHealth, latestTelemetry, summary } = useStudio();
+  const { connection, backendUrl, refreshHealth, latestTelemetry, summary, latencyMs, serverNotice, clearServerNotice } =
+    useStudio();
   const [refreshing, setRefreshing] = useState(false);
+  const [hello] = useState(greeting);
+  const [tip] = useState(() => TIPS[new Date().getDate() % TIPS.length]);
 
   const onRefresh = async () => {
     setRefreshing(true);
@@ -61,166 +89,182 @@ export default function HomeScreen() {
     setRefreshing(false);
   };
 
+  const score = latestTelemetry?.face_detected ? latestTelemetry.attention_score : null;
+  const kind = serverKind(backendUrl);
+
   return (
     <Screen
       title="AttentionAI Pro"
-      subtitle="Attention, gaze and fatigue analysis"
+      subtitle={hello}
+      icon="eye"
       refreshing={refreshing}
       onRefresh={onRefresh}
+      right={<StatusDot state={connection} />}
     >
-      <PressableScale
-        onPress={() => router.navigate("/settings")}
-        accessibilityRole="button"
-        accessibilityLabel="Backend connection settings"
-        style={styles.connection}
-      >
-        <StatusDot state={connection} />
-        <View style={{ flex: 1, minWidth: 0 }}>
-          <Text style={styles.connTitle}>
-            {connection === "online"
-              ? "Backend connected"
-              : connection === "checking"
-              ? "Checking backend…"
-              : "Backend not reachable"}
-          </Text>
-          <Text style={styles.connUrl} numberOfLines={1}>
-            {cleanBase(backendUrl)}
-          </Text>
+      {/* Hero */}
+      <View style={[styles.hero, shadow as object]}>
+        <LinearGradient colors={gradients.header} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={StyleSheet.absoluteFill} />
+        <View style={styles.heroCircleA} />
+        <View style={styles.heroCircleB} />
+        <View style={styles.heroRow}>
+          <View style={{ flex: 1, minWidth: 0 }}>
+            <Text style={styles.heroEyebrow}>Your focus today</Text>
+            <Text style={styles.heroTitle}>
+              {score == null ? "Let's measure your focus" : score >= 75 ? "You're in the zone" : score >= 50 ? "Good, keep going" : "Time to refocus"}
+            </Text>
+            <Text style={styles.heroSub}>
+              {summary?.total_frames
+                ? `${summary.total_frames} analyses · avg ${summary.avg_attention_score}%`
+                : "Take a selfie or go live to start."}
+            </Text>
+          </View>
+          <ScoreRing score={score} />
         </View>
-        <Feather name="chevron-right" size={18} color={colors.textFaint} />
-      </PressableScale>
+        <PressableScale onPress={() => router.navigate("/live")} style={styles.heroCta} accessibilityRole="button">
+          <Feather name="play" size={16} color={colors.accent} />
+          <Text style={styles.heroCtaText}>Start live tracking</Text>
+        </PressableScale>
+      </View>
+
+      {/* Quick actions */}
+      <View style={styles.quickRow}>
+        {QUICK.map((q) => (
+          <PressableScale
+            key={q.href}
+            onPress={() => router.navigate(q.href)}
+            accessibilityRole="button"
+            accessibilityLabel={q.label}
+            style={styles.quick}
+          >
+            <GradientTile colors={q.grad} size={52} radius={18}>
+              <Feather name={q.icon} size={22} color={colors.white} />
+            </GradientTile>
+            <Text style={styles.quickLabel}>{q.label}</Text>
+          </PressableScale>
+        ))}
+      </View>
+
+      {serverNotice && <Banner kind="info" message={serverNotice} onClose={clearServerNotice} />}
+
+      {/* Connection */}
+      <Card>
+        <ListTile
+          icon={kind.icon}
+          iconTint={connection === "online" ? colors.good : connection === "offline" ? colors.bad : colors.warn}
+          title={
+            connection === "online"
+              ? `Connected${latencyMs != null ? ` · ${latencyMs} ms` : ""}`
+              : connection === "checking"
+              ? "Checking server…"
+              : "Server not reachable"
+          }
+          subtitle={`${kind.label} · ${cleanBase(backendUrl)}`}
+          onPress={() => router.navigate("/settings")}
+          last
+        />
+      </Card>
 
       {connection === "offline" && (
         <Banner
           kind="warn"
-          message="Start the backend on your computer with HOST=0.0.0.0, make sure the phone is on the same Wi-Fi, then set the address in Settings."
+          message="The phone can't reach the AI server. On the PC: run server.py, then double-click allow-phone-access.cmd (firewall). Or use a public link in Settings."
         />
       )}
 
-      <Columns ratio={[1.3, 1]}>
-        <Card padded={false} style={{ borderColor: "rgba(139,123,255,0.35)" }}>
-          <LinearGradient
-            colors={["rgba(124,92,255,0.35)", "rgba(34,211,238,0.12)", "rgba(244,114,182,0.08)"]}
-            start={{ x: 0, y: 0 }}
-            end={{ x: 1, y: 1 }}
-            style={StyleSheet.absoluteFill}
+      <View>
+        <SectionLabel>This session</SectionLabel>
+        <Grid phone={2} tablet={4}>
+          <Stat label="Analyses" value={summary?.total_frames ?? 0} />
+          <Stat label="Avg. attention" value={`${summary?.avg_attention_score ?? 0}%`} color={colors.accent} />
+          <Stat label="Avg. fatigue" value={`${summary?.avg_fatigue_index ?? 0}%`} />
+          <Stat
+            label="Phone alerts"
+            value={summary?.phone_alerts ?? 0}
+            color={summary?.phone_alerts ? colors.bad : colors.text}
           />
-          <View style={styles.hero}>
-            <GradientTile size={48} radius={16} style={[{ marginBottom: space.sm }, glow(colors.accent)]}>
-              <Feather name="eye" size={24} color={colors.white} />
-            </GradientTile>
-            <Text style={type.title}>Start an analysis</Text>
-            <Text style={type.body}>
-              Use a single photo for a detailed breakdown, or the live camera to track focus over time.
-            </Text>
-            <View style={styles.heroActions}>
-              <Button label="Analyze a photo" icon="camera" onPress={() => router.navigate("/photo")} style={{ flexGrow: 1 }} />
-              <Button
-                label="Go live"
-                icon="video"
-                variant="secondary"
-                onPress={() => router.navigate("/live")}
-                style={{ flexGrow: 1 }}
-              />
-            </View>
-          </View>
-        </Card>
-
-        <Card title="This session">
-          <Grid phone={2} tablet={2}>
-            <Stat label="Analyses" value={summary?.total_frames ?? 0} />
-            <Stat label="Avg. attention" value={`${summary?.avg_attention_score ?? 0}%`} />
-            <Stat label="Avg. fatigue" value={`${summary?.avg_fatigue_index ?? 0}%`} />
-            <Stat
-              label="Phone alerts"
-              value={summary?.phone_alerts ?? 0}
-              color={summary?.phone_alerts ? colors.bad : colors.text}
-            />
-          </Grid>
-        </Card>
-      </Columns>
+        </Grid>
+      </View>
 
       <View>
-        <Text style={[type.label, { marginBottom: space.sm }]}>Latest reading</Text>
+        <SectionLabel>Latest reading</SectionLabel>
         <KpiGrid data={latestTelemetry} />
       </View>
 
-      <View>
-        <Text style={[type.label, { marginBottom: space.sm }]}>Workspaces</Text>
-        <Grid phone={1} tablet={3} gap={space.md}>
-          {WORKSPACES.map((w, i) => (
-            <PressableScale
-              key={w.href}
-              onPress={() => router.navigate(w.href)}
-              accessibilityRole="button"
-              style={styles.workspace}
-            >
-              <GradientTile colors={WS_GRADIENTS[i % 3]} size={44} radius={14}>
-                <Feather name={w.icon} size={20} color={colors.white} />
-              </GradientTile>
-              <View style={{ flex: 1, minWidth: 0 }}>
-                <Text style={type.heading}>{w.title}</Text>
-                <Text style={[type.small, { marginTop: 3, lineHeight: 17 }]}>{w.desc}</Text>
-              </View>
-              <Feather name="arrow-right" size={16} color={colors.textMuted} />
-            </PressableScale>
-          ))}
-        </Grid>
+      {/* Tip of the day */}
+      <View style={styles.tip}>
+        <View style={styles.tipIcon}>
+          <Feather name="zap" size={18} color="#b45309" />
+        </View>
+        <View style={{ flex: 1 }}>
+          <Text style={styles.tipTitle}>Focus tip of the day</Text>
+          <Text style={[type.body, { marginTop: 2 }]}>{tip}</Text>
+        </View>
       </View>
 
-      <Card title="Processing pipeline" subtitle="Runs on the backend; nothing is processed on the phone">
-        <Grid phone={1} tablet={2} gap={space.md}>
-          {ENGINES.map((e, i) => (
-            <View key={e.name} style={styles.engine}>
-              <GradientTile colors={ENGINE_GRADIENTS[i % 4]} size={32} radius={10}>
-                <Feather name={e.icon} size={15} color={colors.white} />
-              </GradientTile>
-              <View style={{ flex: 1 }}>
-                <Text style={styles.engineName}>{e.name}</Text>
-                <Text style={type.small}>{e.detail}</Text>
-              </View>
-            </View>
-          ))}
-        </Grid>
+      <Card title="AI engines" subtitle="Run on your server — nothing is processed by third parties" icon="cpu">
+        {ENGINES.map((e, i) => (
+          <ListTile key={e.name} icon={e.icon} iconTint={e.tint} title={e.name} subtitle={e.detail} last={i === ENGINES.length - 1} />
+        ))}
       </Card>
     </Screen>
   );
 }
 
 const styles = StyleSheet.create({
-  connection: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: space.md,
-    backgroundColor: colors.surface,
-    borderRadius: radius.pill,
-    borderWidth: 1,
-    borderColor: colors.border,
-    paddingHorizontal: space.lg,
-    paddingVertical: space.md,
+  hero: { borderRadius: radius.xl, overflow: "hidden", padding: space.xl, gap: space.lg },
+  heroCircleA: {
+    position: "absolute",
+    width: 220,
+    height: 220,
+    borderRadius: 110,
+    right: -70,
+    top: -90,
+    backgroundColor: "rgba(255,255,255,0.10)",
   },
-  connTitle: { color: colors.text, fontSize: 14, fontWeight: "600" },
-  connUrl: { color: colors.textMuted, fontSize: 12, marginTop: 1 },
-  hero: { padding: space.xl, gap: space.sm },
-  heroActions: { flexDirection: "row", flexWrap: "wrap", gap: space.sm, marginTop: space.md },
-  workspace: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: space.md,
-    backgroundColor: colors.surface,
-    borderRadius: radius.lg,
-    borderWidth: 1,
-    borderColor: colors.border,
-    padding: space.lg,
-    minHeight: 88,
+  heroCircleB: {
+    position: "absolute",
+    width: 140,
+    height: 140,
+    borderRadius: 70,
+    left: -50,
+    bottom: -70,
+    backgroundColor: "rgba(255,255,255,0.08)",
   },
-  engine: {
+  heroRow: { flexDirection: "row", alignItems: "center", gap: space.md },
+  heroEyebrow: { color: "rgba(255,255,255,0.75)", fontSize: 12, fontWeight: "700", letterSpacing: 0.4 },
+  heroTitle: { color: colors.white, fontSize: 22, fontWeight: "800", letterSpacing: -0.4, marginTop: 4 },
+  heroSub: { color: "rgba(255,255,255,0.8)", fontSize: 13, marginTop: 6 },
+  heroCta: {
     flexDirection: "row",
-    gap: space.md,
     alignItems: "center",
-    padding: space.md,
+    justifyContent: "center",
+    gap: 8,
+    height: 46,
     borderRadius: radius.md,
-    backgroundColor: colors.inset,
+    backgroundColor: colors.white,
   },
-  engineName: { color: colors.text, fontSize: 14, fontWeight: "600", marginBottom: 2 },
+  heroCtaText: { color: colors.accent, fontWeight: "800", fontSize: 15 },
+  ringValue: { color: colors.white, fontSize: 22, fontWeight: "800", fontVariant: ["tabular-nums"] },
+  ringLabel: { color: "rgba(255,255,255,0.75)", fontSize: 10, fontWeight: "700", marginTop: -2 },
+  quickRow: { flexDirection: "row", justifyContent: "space-between" },
+  quick: { alignItems: "center", gap: 6, width: 72 },
+  quickLabel: { fontSize: 12, fontWeight: "700", color: colors.textSecondary },
+  tip: {
+    flexDirection: "row",
+    gap: space.md,
+    padding: space.lg,
+    borderRadius: radius.lg,
+    backgroundColor: "#fff8eb",
+    borderWidth: 1,
+    borderColor: "#fde6b8",
+  },
+  tipIcon: {
+    width: 36,
+    height: 36,
+    borderRadius: 11,
+    backgroundColor: "#fdecc8",
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  tipTitle: { fontSize: 14, fontWeight: "800", color: "#92400e" },
 });

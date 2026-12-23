@@ -6,7 +6,7 @@ import { Alert, EmptyState, Panel, Stat } from "@/components/ui";
 import type { AttentionTelemetry } from "@/types/attention";
 
 const CATEGORY_STYLES: Record<string, string> = {
-  distractor: "border-rose-500/30 text-rose-300",
+  distractor: "border-rose-500/30 text-rose-600",
   person: "border-accent/30 text-accent",
   context: "border-ink-600 text-ink-300",
 };
@@ -16,7 +16,7 @@ export function YoloAuditPanel({ data }: { data: AttentionTelemetry | null }) {
 
   if (!yolo) {
     return (
-      <Panel title="Workspace objects (YOLOv8)">
+      <Panel title="Workspace objects (YOLOv8)" icon={Boxes} gradient="cyan">
         <EmptyState icon={Boxes}>
           Turn on YOLOv8 objects and analyze a photo or live stream to list the objects in view.
         </EmptyState>
@@ -25,7 +25,7 @@ export function YoloAuditPanel({ data }: { data: AttentionTelemetry | null }) {
   }
 
   return (
-    <Panel title="Workspace objects (YOLOv8)">
+    <Panel title="Workspace objects (YOLOv8)" icon={Boxes} gradient="cyan">
       <div className="mb-4">
         {yolo.phone_detected ? (
           <Alert kind="error">A phone is visible in the frame.</Alert>
@@ -47,7 +47,7 @@ export function YoloAuditPanel({ data }: { data: AttentionTelemetry | null }) {
         <Stat
           label="Score penalty"
           value={`−${yolo.distraction_penalty} pts`}
-          valueClass={yolo.distraction_penalty > 0 ? "text-rose-300" : "text-ink-100"}
+          valueClass={yolo.distraction_penalty > 0 ? "text-rose-600" : "text-ink-100"}
         />
       </div>
 

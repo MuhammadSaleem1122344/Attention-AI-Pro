@@ -1,0 +1,30 @@
+# Render Blueprint — New + > Blueprint > pick this repo.
+# Free plan (512 MB RAM) runs the "lite" engine set: MediaPipe attention, gaze,
+# head pose and fatigue. Upgrade the plan and set ENABLE_TF/ENABLE_YOLO to 1
+# (and REQUIREMENTS to requirements.txt) for YOLOv8 + TensorFlow Grad-CAM.
+services:
+  - type: web
+    name: attention-ai-pro
+    runtime: docker
+    plan: free
+    dockerfilePath: ./Dockerfile
+    healthCheckPath: /api/health
+    autoDeploy: true
+    envVars:
+      - key: REQUIREMENTS          # used at build time (Docker build arg)
+        value: requirements-lite.txt
+      - key: ENABLE_TF
+        value: "0"
+      - key: ENABLE_YOLO
+        value: "0"
+      - key: HTTPS
+        value: "0"
+      - key: NEXT_PUBLIC_SITE_URL  # change if your service gets another name
+        value: https://attention-ai-pro.onrender.com
+      - key: MAX_UPLOAD_MB
+        value: "15"
+      # Optional WhatsApp bot (Twilio). Fill these in on the Render dashboard.
+      - key: TWILIO_ACCOUNT_SID
+        sync: false
+      - key: TWILIO_AUTH_TOKEN
+        sync: false

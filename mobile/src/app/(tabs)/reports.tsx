@@ -16,6 +16,7 @@ import {
 } from "@/components/ui";
 import { useStudio } from "@/context/StudioContext";
 import { fetchImprovementPlan, reportUrl } from "@/lib/api";
+import { gradeShareText, shareOnWhatsApp, siteUrl } from "@/lib/share";
 import type { ImprovementPlan } from "@/lib/types";
 import { exportReportPdf, previewReport } from "@/lib/pdf";
 import { colors, space, type } from "@/lib/theme";
@@ -136,13 +137,22 @@ export default function ReportsScreen() {
   return (
     <Screen
       title="Reports"
-      subtitle="Session summary, trend and exports."
+      subtitle="AI plan, trends and downloads"
+      icon="bar-chart-2"
       refreshing={refreshing}
       onRefresh={onRefresh}
     >
       {notice && <Banner kind={notice.kind} message={notice.message} onClose={() => setNotice(null)} />}
 
       <AiPlanCard plan={plan} loading={planLoading} onRefresh={loadPlan} />
+      {plan?.ready && plan.grade && (
+        <Button
+          label="Share my grade on WhatsApp"
+          icon="message-circle"
+          variant="secondary"
+          onPress={() => shareOnWhatsApp(gradeShareText(plan.grade ?? "", plan.focus_score, siteUrl(backendUrl)))}
+        />
+      )}
 
       <Card
         title="PDF report"

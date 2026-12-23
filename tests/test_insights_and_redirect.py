@@ -83,3 +83,14 @@ def test_browser_page_on_lan_ip_redirects_to_https(monkeypatch):
     assert client.get("/api/health", headers={"accept": "text/html"}).status_code == 200
     local = TestClient(server.app, base_url="http://localhost:8000")
     assert local.get("/live/", headers={"accept": "text/html"}, follow_redirects=False).status_code == 200
+
+
+def test_tunnel_pages_with_forwarded_https_are_not_redirected(monkeypatch):
+    monkeypatch.setattr(server, "HTTPS_REDIRECT_PORT", 8443)
+    client = TestClient(server.app, base_url="http://demo.trycloudflare.com")
+    resp = client.get(
+        "/live/",
+        headers={"accept": "text/html", "x-forwarded-proto": "https"},
+        follow_redirects=False,
+    )
+    assert resp.status_code != 307

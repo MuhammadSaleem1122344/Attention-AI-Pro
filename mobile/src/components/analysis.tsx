@@ -17,9 +17,6 @@ import { colors, fatigueColor, radius, scoreColor, space, type } from "@/lib/the
 import type { AttentionTelemetry, HistoryRow } from "@/lib/types";
 
 const signed = (v: number) => `${v >= 0 ? "+" : ""}${v}°`;
-
-/* ---------- KPI row ---------- */
-
 export function KpiGrid({ data }: { data: AttentionTelemetry | null }) {
   const detected = data?.face_detected ?? false;
   const score = data?.attention_score ?? 0;

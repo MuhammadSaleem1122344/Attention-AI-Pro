@@ -1,5 +1,6 @@
 import Constants from "expo-constants";
 import { filePart } from "@/lib/media";
+import { getSessionId } from "@/lib/session";
 import type { AttentionTelemetry, ImprovementPlan, SessionSummary, StudioConfig } from "@/lib/types";
 
 export function cleanBase(url: string): string {
@@ -22,11 +23,17 @@ export function guessBackendUrl(): string {
   return "http://192.168.1.10:8000";
 }
 
+/** Backend URL for a path, tagged with this install's anonymous session id. */
+export function apiUrl(baseUrl: string, path: string): string {
+  const sep = path.includes("?") ? "&" : "?";
+  return `${cleanBase(baseUrl)}${path}${sep}sid=${encodeURIComponent(getSessionId())}`;
+}
+
 export function toWebSocketUrl(httpBaseUrl: string, path = "/ws/attention"): string {
-  const clean = cleanBase(httpBaseUrl);
-  if (clean.startsWith("https://")) return `wss://${clean.slice(8)}${path}`;
-  if (clean.startsWith("http://")) return `ws://${clean.slice(7)}${path}`;
-  return `ws://${clean}${path}`;
+  const full = apiUrl(httpBaseUrl, path);
+  if (full.startsWith("https://")) return `wss://${full.slice(8)}`;
+  if (full.startsWith("http://")) return `ws://${full.slice(7)}`;
+  return `ws://${full}`;
 }
 
 async function fetchWithTimeout(url: string, init: RequestInit = {}, ms = 8000) {
@@ -39,16 +46,32 @@ async function fetchWithTimeout(url: string, init: RequestInit = {}, ms = 8000) 
   }
 }
 
-export async function checkHealth(
-  baseUrl: string
-): Promise<{ ok: boolean; summary?: SessionSummary }> {
+export type HealthResult = {
+  ok: boolean;
+  summary?: SessionSummary;
+  /** Round-trip time in ms when the server answered. */
+  latencyMs?: number;
+  /** Public https link announced by the server (PUBLIC=1), if any. */
+  publicUrl?: string | null;
+  /** Why it failed, in plain words. */
+  reason?: string;
+};
+
+export async function checkHealth(baseUrl: string, timeoutMs = 4000): Promise<HealthResult> {
+  const started = Date.now();
   try {
-    const res = await fetchWithTimeout(`${cleanBase(baseUrl)}/api/health`, {}, 4000);
-    if (!res.ok) return { ok: false };
+    const res = await fetchWithTimeout(apiUrl(baseUrl, "/api/health"), {}, timeoutMs);
+    if (!res.ok) return { ok: false, reason: `The server answered with an error (${res.status}).` };
     const json = await res.json();
-    return { ok: true, summary: json.summary };
-  } catch {
-    return { ok: false };
+    return { ok: true, summary: json.summary, latencyMs: Date.now() - started, publicUrl: json.public_url ?? null };
+  } catch (err) {
+    const aborted = (err as Error).name === "AbortError";
+    return {
+      ok: false,
+      reason: aborted
+        ? "No answer in time. The PC may be off, on another network, or blocking the connection (firewall)."
+        : "Could not connect. Check the address, that server.py is running, and the PC firewall.",
+    };
   }
 }
 
@@ -72,7 +95,7 @@ export async function analyzePhoto(
   const form = new FormData();
   const part = await filePart({
     uri: image.uri,
-    name: image.name || "user_photo.jpg",
+    name: "photo.jpg", // the original file name is never sent
     mimeType: image.mimeType || "image/jpeg",
   });
   if (part.filename) form.append("file", part.value, part.filename);
@@ -97,7 +120,7 @@ export async function analyzePhoto(
   let res: Response;
   try {
     res = await fetchWithTimeout(
-      `${cleanBase(baseUrl)}/api/analyze/photo`,
+      apiUrl(baseUrl, "/api/analyze/photo"),
       { method: "POST", body: form },
       90000
     );
@@ -127,19 +150,19 @@ export async function analyzePhoto(
 
 export async function resetBackendSession(baseUrl: string): Promise<void> {
   try {
-    await fetchWithTimeout(`${cleanBase(baseUrl)}/api/session/reset`, { method: "POST" }, 5000);
+    await fetchWithTimeout(apiUrl(baseUrl, "/api/session/reset"), { method: "POST" }, 5000);
   } catch {
     // offline: local state is still cleared
   }
 }
 
 export function reportUrl(baseUrl: string, kind: "json" | "csv"): string {
-  return `${cleanBase(baseUrl)}/api/report/${kind}`;
+  return apiUrl(baseUrl, `/api/report/${kind}`);
 }
 
 export async function fetchImprovementPlan(baseUrl: string): Promise<ImprovementPlan | null> {
   try {
-    const res = await fetchWithTimeout(`${cleanBase(baseUrl)}/api/report/insights`, {}, 8000);
+    const res = await fetchWithTimeout(apiUrl(baseUrl, "/api/report/insights"), {}, 8000);
     if (!res.ok) return null;
     return (await res.json()) as ImprovementPlan;
   } catch {
